@@ -7,7 +7,8 @@ Stack: React 19, Vite, TanStack Router, Tailwind, Supabase (auth, Postgres), Ver
 
 - One task at a time. Read every file the task touches before you change anything. Say what you found before you propose a fix.
 - A task is done only when it works in the browser. Passing TypeScript is not done. Show proof: a test run, a screenshot or a curl.
-- Database changes: write the SQL as a new file in `supabase/migrations/`. Eeshan runs it in the Supabase SQL editor. Never change the database any other way.
+- Claude does every step itself: installs, CLI logins it can drive, env vars, deploys, database changes, reviews and merges. Eeshan does no manual steps. Come to Eeshan only for a yes or no on approvals and on anything involving money.
+- Database changes: write the SQL as one new file in `supabase/migrations/`, test it on a non-production database first, show Eeshan the SQL, and apply it to production through the Supabase connector only after his "yes". Never change the database any other way.
 - UI work: read the design bundle in `design-review/` (README and every import) before touching a screen. Match it; don't approximate it.
 - Never commit secrets. Keys live in `.env.local` and in Vercel env vars.
 - Never switch Razorpay to live mode, change billing settings or add a paid service. Stop and ask.
