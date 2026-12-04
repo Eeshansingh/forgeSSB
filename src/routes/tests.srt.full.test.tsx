@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { saveAnswers, loadAnswers, clearAnswers, type SavedTest } from "@/lib/saved-answers";
 import { SRT_SITUATIONS } from "@/lib/srt-data";
 
 export const Route = createFileRoute("/tests/srt/full/test")({
@@ -13,21 +14,35 @@ export const Route = createFileRoute("/tests/srt/full/test")({
   component: SrtTestScreen,
 });
 
+const SAVE_KEY = "srt_full";
 const SECONDS_PER_WORD = 30;
 
 function SrtTestScreen() {
   const navigate = useNavigate();
   const stored = sessionStorage.getItem("srt_word_count");
-  const TOTAL_WORDS = stored ? Math.min(parseInt(stored), SRT_SITUATIONS.length) : 60;
+  // A test interrupted by a refresh picks up where it stopped.
+  const [restored] = useState(() => {
+    const saved = loadAnswers<SavedTest<{ situation: string; response: string }>>(SAVE_KEY);
+    return saved && !saved.done && saved.items?.length ? saved : null;
+  });
+  const TOTAL_WORDS = restored ? restored.items.length : stored ? Math.min(parseInt(stored), SRT_SITUATIONS.length) : 60;
   const situations = useMemo(() => {
+    if (restored) return restored.items;
     const shuffled = [...SRT_SITUATIONS].sort(() => Math.random() - 0.5);
     return shuffled.slice(0, TOTAL_WORDS);
-  }, [TOTAL_WORDS]);
-  const [index, setIndex] = useState(0);
-  const [response, setResponse] = useState("");
+  }, [TOTAL_WORDS, restored]);
+  const [index, setIndex] = useState(restored?.index ?? 0);
+  const [response, setResponse] = useState(restored?.current ?? "");
   const [timeLeft, setTimeLeft] = useState(SECONDS_PER_WORD);
   const [prevIndex, setPrevIndex] = useState(index);
-  const [allResponses, setAllResponses] = useState<{ situation: string; response: string }[]>([]);
+  const [allResponses, setAllResponses] = useState<{ situation: string; response: string }[]>(restored?.responses ?? []);
+
+  // Set once the last answer is in, so the in-progress save can't overwrite the finished one.
+  const finishedRef = useRef(false);
+  useEffect(() => {
+    if (finishedRef.current) return;
+    saveAnswers<SavedTest<{ situation: string; response: string }>>(SAVE_KEY, { items: situations, index, responses: allResponses, current: response, done: false });
+  }, [situations, index, allResponses, response]);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -66,7 +81,9 @@ function SrtTestScreen() {
     const updated = [...allResponses, { situation, response }];
     setAllResponses(updated);
     if (isLast) {
+      finishedRef.current = true;
       sessionStorage.setItem("srt_responses", JSON.stringify(updated));
+      saveAnswers<SavedTest<{ situation: string; response: string }>>(SAVE_KEY, { items: situations, index, responses: updated, current: "", done: true });
       navigate({ to: "/tests/srt/full/results" });
       return;
     }
@@ -141,7 +158,10 @@ function SrtTestScreen() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => navigate({ to: "/tests" })}
+                onClick={() => {
+                    clearAnswers(SAVE_KEY);
+                    navigate({ to: "/tests" });
+                  }}
                 className="border border-gold bg-gold/10 px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-gold transition-all hover:bg-gold hover:text-primary-foreground"
               >
                 Yes, End Session

@@ -12,6 +12,8 @@ import {
 import { JOURNEY } from "@/lib/journey-content";
 import type { JourneySession, Profile } from "@/lib/journey-content";
 import { evaluateBaseline } from "@/lib/anthropic";
+import { AiFailure } from "@/components/AiFailure";
+import { saveAnswers, loadAnswers, clearAnswers } from "@/lib/saved-answers";
 import type { BaselineResult } from "@/lib/anthropic";
 import { OLQ_WAT_WORDS } from "@/lib/wat-data";
 
@@ -26,7 +28,7 @@ export const Route = createFileRoute("/journey/session/$sessionNumber")({
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-type CalibStage = "mcq" | "srt" | "processing" | "report";
+type CalibStage = "mcq" | "srt" | "processing" | "report" | "failed";
 type ChallStep  = "insight" | "practice" | "result" | "reflection" | "mission" | "done";
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -432,6 +434,15 @@ function ProgressBar({
 // CALIBRATION FLOW
 // ════════════════════════════════════════════════════════════════════════════════
 
+type SavedBaseline = {
+  stage: "mcq" | "srt" | "done";
+  mcqIndex: number;
+  mcqAnswers: Array<{ question: string; chosen_option: string }>;
+  srtIndex: number;
+  srtAnswers: Array<{ prompt: string; response: string }>;
+  srtText: string;
+};
+
 function CalibrationFlow({
   userId,
   profile,
@@ -441,17 +452,37 @@ function CalibrationFlow({
   profile: { attempt_number: number; exam_type: string };
   goHome: () => void;
 }) {
-  const [stage, setStage]             = useState<CalibStage>("mcq");
-  const [mcqIndex, setMcqIndex]       = useState(0);
-  const [mcqAnswers, setMcqAnswers]   = useState<Array<{ question: string; chosen_option: string }>>([]);
+  // Answers are saved as they are given, so a refresh or a failed analysis keeps them.
+  const saveKey = `baseline_${userId}`;
+  const [restored] = useState(() => loadAnswers<SavedBaseline>(saveKey));
+  const [stage, setStage]             = useState<CalibStage>(
+    restored ? (restored.stage === "srt" ? "srt" : restored.stage === "mcq" ? "mcq" : "processing") : "mcq",
+  );
+  const [mcqIndex, setMcqIndex]       = useState(restored?.mcqIndex ?? 0);
+  const [mcqAnswers, setMcqAnswers]   = useState<Array<{ question: string; chosen_option: string }>>(restored?.mcqAnswers ?? []);
   const [mcqSelected, setMcqSelected] = useState<number | null>(null);
-  const [srtIndex, setSrtIndex]       = useState(0);
-  const [srtAnswers, setSrtAnswers]   = useState<Array<{ prompt: string; response: string }>>([]);
-  const [srtText, setSrtText]         = useState("");
+  const [srtIndex, setSrtIndex]       = useState(restored?.srtIndex ?? 0);
+  const [srtAnswers, setSrtAnswers]   = useState<Array<{ prompt: string; response: string }>>(restored?.srtAnswers ?? []);
+  const [srtText, setSrtText]         = useState(restored?.srtText ?? "");
+  const [retrying, setRetrying]       = useState(false);
   const [srtTimer, setSrtTimer]       = useState(30);
   const [aiResult, setAiResult]       = useState<BaselineResult | null>(null);
   const [statusIdx, setStatusIdx]     = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (stage === "report") return;
+    saveAnswers<SavedBaseline>(saveKey, {
+      stage: stage === "mcq" || stage === "srt" ? stage : "done",
+      mcqIndex, mcqAnswers, srtIndex, srtAnswers, srtText,
+    });
+  }, [saveKey, stage, mcqIndex, mcqAnswers, srtIndex, srtAnswers, srtText]);
+
+  // A refresh during the analysis sends the saved answers again.
+  useEffect(() => {
+    if (restored?.stage === "done") void runAI(restored.mcqAnswers, restored.srtAnswers);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // SRT timer: restart each time srtIndex changes while in srt stage
   useEffect(() => {
@@ -514,19 +545,19 @@ function CalibrationFlow({
         profile: { exam_type: profile.exam_type, attempt_number: profile.attempt_number },
       });
       setAiResult(result);
+      clearAnswers(saveKey);
+      setStage("report");
     } catch (err) {
+      // No made-up scores: the candidate sees the failure and can retry with the same answers.
       console.error("[evaluateBaseline]", err);
-      const defaults: Record<string, number> = {};
-      ALL_OLQS.forEach((o) => { defaults[o] = 50; });
-      setAiResult({
-        olq_scores: defaults,
-        patterns: ["We couldn't fully analyse your responses. Your scores are estimated."],
-        development_areas: ["Review your responses and try again."],
-        composite: 50,
-        report: "Your responses have been recorded. Your calibration baseline has been set. Complete Day 2 tomorrow to begin your journey.",
-      });
+      setStage("failed");
     }
-    setStage("report");
+  }
+
+  async function retryBaseline() {
+    setRetrying(true);
+    await runAI(mcqAnswers, srtAnswers);
+    setRetrying(false);
   }
 
   async function saveAndNavigate() {
@@ -722,6 +753,15 @@ function CalibrationFlow({
               </p>
             </div>
           </div>
+        )}
+
+        {stage === "failed" && (
+          <AiFailure
+            className="flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center"
+            message="We could not read your baseline."
+            retrying={retrying}
+            onRetry={() => void retryBaseline()}
+          />
         )}
 
         {/* ── Report Stage ── */}

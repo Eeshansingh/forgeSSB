@@ -8,6 +8,7 @@ import {
   updateTestAttempt,
 } from "@/lib/supabase";
 import { getAnonymousId } from "@/lib/anonymous-id";
+import { saveAnswers, loadAnswers, clearAnswers } from "@/lib/saved-answers";
 import { ADMIN_EMAILS } from "@/lib/auth";
 import { OLQS } from "@/lib/wat-data";
 import {
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/tests/interview/mock")({
 
 const COUNT_KEY = "forgessb_interview_mock_count";
 const STATE_KEY = "forgessb_interview_mock_state";
+const DRAFT_KEY = "interview_draft";
 const MAX_ANSWER_CHARS = 2000;
 const OFFICER_PLATE = "Col R. Menon";
 
@@ -125,7 +127,7 @@ function MockInterviewPage() {
         const authUser = (data.user as AuthUser) ?? null;
         setUser(authUser);
 
-        const raw = sessionStorage.getItem(STATE_KEY);
+        const raw = localStorage.getItem(STATE_KEY);
         if (raw) {
           try {
             const s = JSON.parse(raw) as Saved;
@@ -137,6 +139,7 @@ function MockInterviewPage() {
             setClosingAsked(s.closingAsked);
             setStage(s.stage);
             setChestNo(s.chestNo);
+            setDraft(loadAnswers<string>(DRAFT_KEY) ?? "");
             attemptIdRef.current = s.attemptId;
             setAccess("allowed");
             if (s.stage !== "talking") {
@@ -144,10 +147,13 @@ function MockInterviewPage() {
               void runAnalysis(s.turns, s.stage === "ended");
             } else {
               setPhase("room");
+              // The last answer was sent but the officer's reply never came back.
+              const last = s.turns[s.turns.length - 1];
+              if (last && !last.conduct) setError("The officer could not reply.");
             }
             return;
           } catch {
-            sessionStorage.removeItem(STATE_KEY);
+            localStorage.removeItem(STATE_KEY);
           }
         }
 
@@ -246,8 +252,13 @@ function MockInterviewPage() {
 
   function persist(s: Partial<Saved> & Pick<Saved, "turns" | "question" | "kind" | "lapses" | "closingAsked" | "stage">) {
     const saved: Saved = { attemptId: attemptIdRef.current, elapsed, chestNo, ...s };
-    sessionStorage.setItem(STATE_KEY, JSON.stringify(saved));
+    localStorage.setItem(STATE_KEY, JSON.stringify(saved));
   }
+
+  // The answer being typed or dictated is saved as it changes.
+  useEffect(() => {
+    if (phase === "room") saveAnswers(DRAFT_KEY, draft);
+  }, [phase, draft]);
 
   async function begin() {
     setError(null);
@@ -284,7 +295,8 @@ function MockInterviewPage() {
           // The notes are still shown if saving fails.
         }
       }
-      sessionStorage.removeItem(STATE_KEY);
+      localStorage.removeItem(STATE_KEY);
+      clearAnswers(DRAFT_KEY);
       setAnalysisState("ready");
     } catch {
       setAnalysisState("error");
@@ -299,6 +311,8 @@ function MockInterviewPage() {
     stopMic();
     const pending: InterviewTurn[] = [...turns, { question, answer, kind }];
     setTurns(pending);
+    // Saved before the officer replies, so a failed reply or a refresh keeps this answer.
+    persist({ turns: pending, question, kind, lapses: lapseCount, closingAsked, stage: "talking" });
     setDraft("");
     setError(null);
     await resolveTurn(pending);
@@ -370,7 +384,8 @@ function MockInterviewPage() {
       return;
     }
     stopMic();
-    sessionStorage.removeItem(STATE_KEY);
+    localStorage.removeItem(STATE_KEY);
+    clearAnswers(DRAFT_KEY);
   }
 
   const pageStyle = { background: ROOM.paper, color: ROOM.ink, fontFamily: ROOM.sans };

@@ -1,15 +1,17 @@
 import { useState } from "react";
 import type { JourneyInsights } from "@/lib/anthropic";
+import { AiFailure } from "@/components/AiFailure";
 
 type Props = {
   loading: boolean;
   error: string | null;
+  onRetry: () => void;
   insights: JourneyInsights | null;
   notEnoughData: boolean;
   onDrill: (olq: string) => void;
 };
 
-export function InsightsTab({ loading, error, insights, notEnoughData, onDrill }: Props) {
+export function InsightsTab({ loading, error, insights, notEnoughData, onDrill, onRetry }: Props) {
   if (notEnoughData) {
     return (
       <div>
@@ -34,7 +36,16 @@ export function InsightsTab({ loading, error, insights, notEnoughData, onDrill }
     );
   }
 
-  if (error || !insights) {
+  if (error) {
+    return (
+      <div>
+        <Header />
+        <AiFailure className="flex flex-col items-start gap-4" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
+
+  if (!insights) {
     return (
       <div>
         <Header />

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { getFullTestAnalysis } from "@/lib/anthropic";
 import { WAT_WORDS } from "@/lib/wat-data";
 import { getTestAttempts, getUserPurchase, recordTestAttempt, signInWithGoogle, supabase, updateTestAttempt } from "@/lib/supabase";
+import { AiFailure } from "@/components/AiFailure";
+import { saveAnswers, loadAnswers, clearAnswers, type SavedTest } from "@/lib/saved-answers";
 import { AnalysisLoading } from "@/components/AnalysisLoading";
 import { TestResultsReport, type ResultsAnalysis } from "@/components/results/TestResultsReport";
 import { ADMIN_EMAILS } from '../lib/auth'
@@ -39,6 +41,9 @@ function getAnonymousId() {
   return generated;
 }
 
+type SavedPractice<R> = SavedTest<R> & { mode?: "timed" | "untimed" };
+const SAVE_KEY = "wat_practice";
+
 function PracticePage() {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>("setup");
@@ -61,6 +66,25 @@ function PracticePage() {
   const [analysis, setAnalysis] = useState<ResultsAnalysis | null>(null);
   const [loadingAnalysis, setLoadingAnalysis] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+
+  // Brings back a test that was interrupted by a refresh or a failed analysis.
+  function restoreSaved(): boolean {
+    const saved = loadAnswers<SavedPractice<WatResponse>>(SAVE_KEY);
+    if (!saved || !saved.items?.length) return false;
+    setWords(saved.items);
+    setIndex(saved.index);
+    setAllResponses(saved.responses);
+    setResponse(saved.current);
+    if (saved.mode) setMode(saved.mode);
+    setPhase(saved.done ? "results" : "test");
+    return true;
+  }
+
+  useEffect(() => {
+    if (phase !== "test" || !words.length) return;
+    saveAnswers<SavedPractice<WatResponse>>(SAVE_KEY, { items: words, index, responses: allResponses, current: response, done: false, mode });
+  }, [mode, phase, words, index, allResponses, response]);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -80,6 +104,10 @@ function PracticePage() {
         setUser(authUser);
         if (authUser?.email) {
           setWaitlistEmail(authUser.email);
+        }
+        if (restoreSaved()) {
+          setAccessState("allowed");
+          return;
         }
 
         if (!authUser) {
@@ -148,9 +176,11 @@ function PracticePage() {
     if (phase !== "results" || !allResponses.length) return;
     const run = async () => {
       setLoadingAnalysis(true);
+      setError(null);
       try {
         const result = (await getFullTestAnalysis(allResponses)) as ResultsAnalysis;
         setAnalysis(result);
+        clearAnswers(SAVE_KEY);
         const attemptId = sessionStorage.getItem("forgessb_current_attempt_id");
         if (attemptId) {
           const updated = await updateTestAttempt(
@@ -168,7 +198,7 @@ function PracticePage() {
       }
     };
     void run();
-  }, [phase, allResponses]);
+  }, [phase, allResponses, retryCount]);
 
   async function startSession() {
     const {
@@ -255,6 +285,7 @@ function PracticePage() {
     setAllResponses(updated);
     if (isLast) {
       sessionStorage.setItem("wat_practice_responses", JSON.stringify(updated));
+      saveAnswers<SavedPractice<WatResponse>>(SAVE_KEY, { items: words, index, responses: updated, current: "", done: true, mode });
       setPhase("results");
       return;
     }
@@ -460,7 +491,10 @@ function PracticePage() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate({ to: "/tests" })}
+                  onClick={() => {
+                    clearAnswers(SAVE_KEY);
+                    navigate({ to: "/tests" });
+                  }}
                   className="border border-gold bg-gold/10 px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-gold transition-all hover:bg-gold hover:text-primary-foreground"
                 >
                   Yes, End Session
@@ -538,7 +572,18 @@ function PracticePage() {
     return <AnalysisLoading />;
   }
 
-  if (error || !analysis) {
+  if (error) {
+    return (
+      <AiFailure
+        message="We could not score your answers."
+        onRetry={() => setRetryCount((c) => c + 1)}
+        backTo="/tests/wat"
+        backLabel="Return to Practice Hub"
+      />
+    );
+  }
+
+  if (!analysis) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-6">
         <p className="font-mono text-xs uppercase tracking-[0.3em] text-danger">{error ?? "Something went wrong."}</p>

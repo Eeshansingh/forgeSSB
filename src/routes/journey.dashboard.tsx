@@ -112,7 +112,7 @@ function DashboardPage() {
 
   // Lazy-load Insights the first time that tab is opened.
   useEffect(() => {
-    if (tab !== "insights" || insights || insightsLoading || !tabAccess.insights) return;
+    if (tab !== "insights" || insights || insightsLoading || insightsError || !tabAccess.insights) return;
     const run = async () => {
       setInsightsLoading(true);
       setInsightsError(null);
@@ -137,13 +137,13 @@ function DashboardPage() {
         setInsights(result);
       } catch (err) {
         console.error(err);
-        setInsightsError("Analysis failed. Please try again.");
+        setInsightsError("We could not read your sessions.");
       } finally {
         setInsightsLoading(false);
       }
     };
     void run();
-  }, [tab, insights, insightsLoading, tabAccess.insights, baselineScores]);
+  }, [tab, insights, insightsLoading, insightsError, tabAccess.insights, baselineScores]);
 
   if (loading) {
     return (
@@ -264,6 +264,7 @@ function DashboardPage() {
         <InsightsTab
           loading={insightsLoading}
           error={insightsError}
+          onRetry={() => setInsightsError(null)}
           insights={insights}
           notEnoughData={reflectionCount === 0}
           onDrill={goDrill}
