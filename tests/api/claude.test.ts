@@ -153,3 +153,17 @@ describe("rate limit", () => {
     expect(blocked.headers.get("retry-after")).toBeTruthy();
   });
 });
+
+describe("origin check", () => {
+  it("refuses other people's vercel.app sites", async () => {
+    const res = await POST(req(watPractice, { origin: "https://attacker-site.vercel.app" }));
+    expect(res.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("allows this project's own preview deployments", async () => {
+    fetchMock.mockResolvedValueOnce(modelReply(goodPractice));
+    const res = await POST(req(watPractice, { origin: "https://forge-ssb-git-fix-ai-endpoint-ser-b879fc-eeshan-singhs-projects.vercel.app" }));
+    expect(res.status).toBe(200);
+  });
+});

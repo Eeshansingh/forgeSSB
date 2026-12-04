@@ -17,7 +17,8 @@ function originAllowed(request: Request): boolean {
       host === "forgessb.com" ||
       host === "www.forgessb.com" ||
       host === "localhost" ||
-      host.endsWith(".vercel.app")
+      // This project's own preview deployments only, not every site on vercel.app.
+      /^forge-[a-z0-9-]+-eeshan-singhs-projects\.vercel\.app$/.test(host)
     );
   } catch {
     return false;

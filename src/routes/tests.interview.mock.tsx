@@ -41,8 +41,11 @@ export const Route = createFileRoute("/tests/interview/mock")({
 });
 
 const COUNT_KEY = "forgessb_interview_mock_count";
-const STATE_KEY = "forgessb_interview_mock_state";
-const DRAFT_KEY = "interview_draft";
+// Saved per candidate (signed-in id or this device's anonymous id) and expired after a day,
+// so a shared phone never shows one candidate's interview to another.
+const LEGACY_STATE_KEY = "forgessb_interview_mock_state";
+const stateKey = (owner: string) => `interview_state_${owner}`;
+const draftKey = (owner: string) => `interview_draft_${owner}`;
 const MAX_ANSWER_CHARS = 2000;
 const OFFICER_PLATE = "Col R. Menon";
 
@@ -115,6 +118,7 @@ function MockInterviewPage() {
   const draftRef = useRef("");
   draftRef.current = draft;
   const attemptIdRef = useRef<string | undefined>(undefined);
+  const ownerRef = useRef<string>("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const secondsLeft = INTERVIEW_SECONDS - elapsed;
@@ -126,11 +130,14 @@ function MockInterviewPage() {
         const { data } = await supabase.auth.getUser();
         const authUser = (data.user as AuthUser) ?? null;
         setUser(authUser);
+        ownerRef.current = authUser?.id ?? getAnonymousId();
+        localStorage.removeItem(LEGACY_STATE_KEY);
+        sessionStorage.removeItem(LEGACY_STATE_KEY);
 
-        const raw = localStorage.getItem(STATE_KEY);
-        if (raw) {
+        const savedState = loadAnswers<Saved>(stateKey(ownerRef.current));
+        if (savedState) {
           try {
-            const s = JSON.parse(raw) as Saved;
+            const s = savedState;
             setTurns(s.turns);
             setQuestion(s.question);
             setKind(s.kind);
@@ -139,7 +146,7 @@ function MockInterviewPage() {
             setClosingAsked(s.closingAsked);
             setStage(s.stage);
             setChestNo(s.chestNo);
-            setDraft(loadAnswers<string>(DRAFT_KEY) ?? "");
+            setDraft(loadAnswers<string>(draftKey(ownerRef.current)) ?? "");
             attemptIdRef.current = s.attemptId;
             setAccess("allowed");
             if (s.stage !== "talking") {
@@ -153,7 +160,7 @@ function MockInterviewPage() {
             }
             return;
           } catch {
-            localStorage.removeItem(STATE_KEY);
+            clearAnswers(stateKey(ownerRef.current));
           }
         }
 
@@ -252,12 +259,12 @@ function MockInterviewPage() {
 
   function persist(s: Partial<Saved> & Pick<Saved, "turns" | "question" | "kind" | "lapses" | "closingAsked" | "stage">) {
     const saved: Saved = { attemptId: attemptIdRef.current, elapsed, chestNo, ...s };
-    localStorage.setItem(STATE_KEY, JSON.stringify(saved));
+    if (ownerRef.current) saveAnswers(stateKey(ownerRef.current), saved);
   }
 
   // The answer being typed or dictated is saved as it changes.
   useEffect(() => {
-    if (phase === "room") saveAnswers(DRAFT_KEY, draft);
+    if (phase === "room" && ownerRef.current) saveAnswers(draftKey(ownerRef.current), draft);
   }, [phase, draft]);
 
   async function begin() {
@@ -295,8 +302,8 @@ function MockInterviewPage() {
           // The notes are still shown if saving fails.
         }
       }
-      localStorage.removeItem(STATE_KEY);
-      clearAnswers(DRAFT_KEY);
+      clearAnswers(stateKey(ownerRef.current));
+      clearAnswers(draftKey(ownerRef.current));
       setAnalysisState("ready");
     } catch {
       setAnalysisState("error");
@@ -384,8 +391,8 @@ function MockInterviewPage() {
       return;
     }
     stopMic();
-    localStorage.removeItem(STATE_KEY);
-    clearAnswers(DRAFT_KEY);
+    clearAnswers(stateKey(ownerRef.current));
+    clearAnswers(draftKey(ownerRef.current));
   }
 
   const pageStyle = { background: ROOM.paper, color: ROOM.ink, fontFamily: ROOM.sans };

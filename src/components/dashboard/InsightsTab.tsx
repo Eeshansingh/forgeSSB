@@ -40,7 +40,7 @@ export function InsightsTab({ loading, error, insights, notEnoughData, onDrill, 
     return (
       <div>
         <Header />
-        <AiFailure className="flex flex-col items-start gap-4" message={error} onRetry={onRetry} />
+        <AiFailure className="flex flex-col items-start gap-4" message={error} onRetry={onRetry} savedNote={false} />
       </div>
     );
   }

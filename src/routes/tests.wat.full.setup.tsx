@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { clearAnswers } from "@/lib/saved-answers";
 import { useEffect, useState } from "react";
 import { getTestAttempts, getUserPurchase, recordTestAttempt, signInWithGoogle, supabase } from "@/lib/supabase";
 import { ADMIN_EMAILS } from '../lib/auth'
@@ -49,6 +50,7 @@ function SetupPage() {
       if (attemptId) sessionStorage.setItem("forgessb_current_attempt_id", attemptId);
       sessionStorage.setItem("forgessb_attempt_in_progress", "true");
       sessionStorage.setItem("wat_word_count", "60");
+      clearAnswers("wat_full");
       navigate({ to: "/tests/wat/full/test" });
       return;
     }
@@ -77,6 +79,7 @@ function SetupPage() {
     }
 
     sessionStorage.setItem("wat_word_count", "60");
+    clearAnswers("wat_full");
     navigate({ to: "/tests/wat/full/test" });
   }
 
