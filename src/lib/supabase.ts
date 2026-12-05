@@ -10,6 +10,8 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
 supabase.auth.onAuthStateChange((event, session) => {
+  // Covers expired sessions and sign-outs in another tab, not just signOut().
+  if (event === 'SIGNED_OUT') resetAnalyticsUser()
   if (event === 'SIGNED_IN' && session?.user) {
     identifyUser(session.user.id)
     adoptAnonymousAnswers(session.user.id)

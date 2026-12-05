@@ -13,7 +13,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
 
 export function ContactLine() {
   return LEGAL_CONTACT_EMAIL ? (
-    <a className="text-gold underline underline-offset-4" href={`mailto:${LEGAL_CONTACT_EMAIL}`}>
+    <a className="text-gold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" href={`mailto:${LEGAL_CONTACT_EMAIL}`}>
       {LEGAL_CONTACT_EMAIL}
     </a>
   ) : (

@@ -23,7 +23,7 @@ function Privacy() {
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Your answers</strong>: WAT sentences, SRT responses, interview replies and Journey reflections, plus
+          <strong>Your answers</strong>: WAT sentences, SRT responses, interview replies, the options you pick in the Journey baseline and your Journey reflections, plus
           the OLQ scores and written feedback our AI produces from them.
         </li>
         <li>
@@ -52,9 +52,9 @@ function Privacy() {
           answers while a test is in progress, whether you've confirmed your age, and your sign-in session.
         </li>
         <li>
-          <strong>Usage</strong>: pages you visit, what you click or tap (including the text on buttons and links), and,
-          where it's turned on, recordings of how you move through the app. It never includes what you type into an
-          answer box. PostHog keeps an ID in your browser to recognise repeat visits, and links your usage to your
+          <strong>Usage</strong>: pages you visit, which buttons and links you click or tap, and, where it's turned on,
+          recordings of how you move through the app. Text on the page is masked, so this never includes your answers.
+          PostHog, our analytics service, keeps an ID in your browser to recognise repeat visits, and links your usage to your
           account ID (a random code, not your name or email) once you sign in. This applies to signed-out visitors
           too.
         </li>
@@ -82,7 +82,7 @@ function Privacy() {
         </li>
         <li>
           <strong>Anthropic</strong> runs the AI model that reads your answers and writes your feedback (United
-          States). It receives your answers, and your exam and attempt number for the Journey baseline. It doesn't
+          States). It receives your answers and Journey reflections, your baseline scores when it writes Journey insights, and your exam and attempt number for the Journey baseline. It doesn't
           receive your account name or email, though anything you say in an interview answer is sent as you said it.
         </li>
         <li>
