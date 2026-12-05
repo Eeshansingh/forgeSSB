@@ -71,13 +71,13 @@ create or replace function public.update_test_attempt(
 ) returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
   v_rows integer;
 begin
-  update test_attempts
+  update public.test_attempts
   set responses = p_responses,
       analysis = p_analysis,
       word_count = p_word_count,
@@ -105,7 +105,7 @@ create or replace function public.set_attempt_score(
 ) returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -122,7 +122,7 @@ begin
   if p_score is null or p_score < 0 or p_score > 100 then
     raise exception 'score out of range' using errcode = '22003';
   end if;
-  update test_attempts
+  update public.test_attempts
   set score = p_score
   where id = p_id
     and (
