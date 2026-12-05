@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { supabase, recordPurchase, signInWithGoogle } from "@/lib/supabase";
+import { supabase, signInWithGoogle } from "@/lib/supabase";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -136,28 +136,6 @@ function PricingPage() {
       return;
     }
 
-    const rzpKey = import.meta.env.VITE_RAZORPAY_KEY_ID as string | undefined;
-    if (!rzpKey) {
-      // Dev fallback — write a mock active purchase directly
-      setActive(plan);
-      setPayState("loading");
-      try {
-        await recordPurchase({
-          user_id: userId,
-          plan,
-          amount_paise: plan === "journey" ? 30000 : 10000,
-          razorpay_order_id: `dev_order_${Date.now()}`,
-          razorpay_payment_id: `dev_pay_${Date.now()}`,
-        });
-        setPayState("success");
-      } catch (err) {
-        console.error(err);
-        setPayState("error");
-        setErrorMsg("Purchase recording failed. Please try again.");
-      }
-      return;
-    }
-
     setActive(plan);
     setPayState("loading");
 
@@ -170,7 +148,7 @@ function PricingPage() {
       setErrorMsg("Could not initialise payment. Please try again.");
       return;
     }
-    const { order_id, amount } = orderData as { order_id: string; amount: number };
+    const { order_id, amount, key_id } = orderData as { order_id: string; amount: number; key_id: string };
 
     // Step 2: Load Razorpay SDK
     const loaded = await loadRazorpay();
@@ -183,7 +161,7 @@ function PricingPage() {
     const planName = plan === "journey" ? "30-Day Journey" : "Practice Pass";
 
     const options = {
-      key: rzpKey,
+      key: key_id,
       amount,
       currency: "INR",
       order_id,
@@ -196,7 +174,6 @@ function PricingPage() {
             razorpay_payment_id: response.razorpay_payment_id,
             razorpay_order_id: response.razorpay_order_id,
             razorpay_signature: response.razorpay_signature,
-            plan,
           },
         });
         if (verifyErr) {
@@ -217,7 +194,8 @@ function PricingPage() {
     };
 
     setPayState("idle"); // Razorpay modal is open; state resolves in handler
-    const rzp = new (window as { Razorpay: new (o: typeof options) => { open(): void } }).Razorpay(options);
+    const { Razorpay } = window as unknown as { Razorpay: new (o: typeof options) => { open(): void } };
+    const rzp = new Razorpay(options);
     rzp.open();
   }
 

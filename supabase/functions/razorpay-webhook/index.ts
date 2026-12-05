@@ -1,0 +1,25 @@
+// Razorpay webhook (event: payment.captured). Grants the plan even if the browser closed
+// before verify-payment ran. Deploy with --no-verify-jwt: Razorpay signs the body instead.
+import { grantFromOrder, hmacHex, json, sameSig } from "../_shared/razorpay.ts";
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  const raw = await req.text();
+  const expected = await hmacHex(Deno.env.get("RAZORPAY_WEBHOOK_SECRET")!, raw);
+  if (!sameSig(expected, req.headers.get("x-razorpay-signature") ?? "")) return json({ error: "bad_signature" }, 400);
+
+  try {
+    const event = JSON.parse(raw) as {
+      event: string;
+      payload?: { payment?: { entity?: { id: string; order_id: string } } };
+    };
+    if (event.event !== "payment.captured") return json({ ignored: event.event });
+    const p = event.payload?.payment?.entity;
+    if (!p?.order_id) return json({ ignored: "no order" });
+    await grantFromOrder(p.order_id, p.id);
+    return json({ ok: true });
+  } catch (err) {
+    console.error("[razorpay-webhook]", err instanceof Error ? err.message : err);
+    return json({ error: "failed" }, 500); // Razorpay retries
+  }
+});
