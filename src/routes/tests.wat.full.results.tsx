@@ -20,7 +20,7 @@ export const Route = createFileRoute("/tests/wat/full/results")({
   component: ResultsPage,
 });
 
-type AuthUser = { email?: string | null } | null;
+type AuthUser = { email?: string | null; user_metadata?: { full_name?: string } } | null;
 
 function ResultsPage() {
   const [analysis, setAnalysis] = useState<ResultsAnalysis | null>(null);
