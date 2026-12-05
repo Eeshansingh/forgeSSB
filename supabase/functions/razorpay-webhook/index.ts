@@ -6,7 +6,12 @@ export const handler = (mode: Mode) => async (req: Request): Promise<Response> =
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const raw = await req.text();
   const expected = await hmacHex(env(mode, "WEBHOOK_SECRET"), raw);
-  if (!sameSig(expected, req.headers.get("x-razorpay-signature") ?? "")) return json({ error: "bad_signature" }, 400);
+  const given = req.headers.get("x-razorpay-signature") ?? "";
+  if (!sameSig(expected, given)) {
+    // Never logs the secret: only whether a signature came and how long the secret is.
+    console.error("[razorpay-webhook] bad signature", { header: given.length > 0, secretLength: env(mode, "WEBHOOK_SECRET").length });
+    return json({ error: "bad_signature" }, 400);
+  }
 
   try {
     const event = JSON.parse(raw) as {
