@@ -1,4 +1,4 @@
-import { callAi } from "./claude";
+import { callAi, type AttemptRef } from "./claude";
 import type { PracticeFeedback } from "./anthropic";
 
 // The prompts for these tasks live server-side in api/_lib/prompts.ts.
@@ -8,7 +8,8 @@ export async function getSRTPracticeFeedback(situation: string, response: string
 }
 
 export async function getSRTFullAnalysis(
-  responses: { situation: string; response: string }[]
+  responses: { situation: string; response: string }[],
+  attempt?: AttemptRef,
 ) {
-  return callAi("srt_full", { responses });
+  return callAi("srt_full", { responses }, attempt);
 }

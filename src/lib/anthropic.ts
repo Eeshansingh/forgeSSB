@@ -1,4 +1,4 @@
-import { callAi } from "./claude";
+import { callAi, type AttemptRef } from "./claude";
 
 // The prompts for these tasks live server-side in api/_lib/prompts.ts.
 
@@ -18,9 +18,10 @@ export async function getPracticeFeedback(word: string, response: string, target
 }
 
 export async function getFullTestAnalysis(
-  responses: { word: string; response: string }[]
+  responses: { word: string; response: string }[],
+  attempt?: AttemptRef,
 ) {
-  return callAi("wat_full", { responses });
+  return callAi("wat_full", { responses }, attempt);
 }
 
 // ── BASELINE EVALUATION ───────────────────────────────────────────────────────

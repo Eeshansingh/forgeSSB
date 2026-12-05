@@ -167,3 +167,52 @@ describe("origin check", () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe("score saving", () => {
+  const ATTEMPT = "3f2a1c4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b";
+  const olq = (n: number) => Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`q${i}`, n]));
+  const full = (n: number) => ({ score: 0, summary: "s", olq_scores: olq(n), pattern_analysis: "p", top_pattern: { title: "t", body: "b", evidence: [], rewrites: [] }, other_patterns: [], assessor_note: "n" });
+  const watFull = { task: "wat_full", input: { responses: [{ word: "DUTY", response: "I did it." }] } };
+
+  beforeEach(() => {
+    process.env.VITE_SUPABASE_URL = "https://db.example.supabase.co";
+    process.env.VITE_SUPABASE_ANON_KEY = "public-anon-key";
+    process.env.SCORE_WRITER_KEY = "server-only-key";
+  });
+  afterEach(() => {
+    delete process.env.SCORE_WRITER_KEY;
+  });
+
+  it("saves the score the server computed, as the signed-in candidate", async () => {
+    fetchMock.mockResolvedValueOnce(modelReply(full(64))).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const res = await POST(req({ ...watFull, attempt: { id: ATTEMPT } }, { origin: ORIGIN, authorization: "Bearer user.jwt.token" }));
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe("https://db.example.supabase.co/rest/v1/rpc/set_attempt_score");
+    expect(init.headers.authorization).toBe("Bearer user.jwt.token");
+    expect(JSON.parse(init.body)).toEqual({ p_server_key: "server-only-key", p_id: ATTEMPT, p_anonymous_id: null, p_score: 64 });
+  });
+
+  it("ignores any score the browser sends and uses the anonymous id for signed-out visitors", async () => {
+    fetchMock.mockResolvedValueOnce(modelReply(full(40))).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await POST(req({ ...watFull, score: 100, attempt: { id: ATTEMPT, anonymousId: "anon-1", score: 100 } }));
+    const init = fetchMock.mock.calls[1][1];
+    expect(init.headers.authorization).toBe("Bearer public-anon-key");
+    expect(JSON.parse(init.body)).toMatchObject({ p_anonymous_id: "anon-1", p_score: 40 });
+  });
+
+  it("doesn't save a score for practice tasks or without an attempt", async () => {
+    fetchMock.mockResolvedValue(modelReply(goodPractice));
+    await POST(req({ ...watPractice, attempt: { id: ATTEMPT } }));
+    fetchMock.mockResolvedValue(modelReply(full(50)));
+    await POST(req(watFull));
+    expect(fetchMock.mock.calls.every(([u]) => String(u).includes("anthropic"))).toBe(true);
+  });
+
+  it("still returns the analysis when the score save fails", async () => {
+    fetchMock.mockResolvedValueOnce(modelReply(full(70))).mockResolvedValueOnce(new Response("{}", { status: 400 }));
+    const res = await POST(req({ ...watFull, attempt: { id: ATTEMPT } }));
+    expect(res.status).toBe(200);
+  });
+});

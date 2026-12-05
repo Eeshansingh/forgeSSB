@@ -10,7 +10,6 @@ import {
 import { getAnonymousId } from "@/lib/anonymous-id";
 import { saveAnswers, loadAnswers, clearAnswers } from "@/lib/saved-answers";
 import { ADMIN_EMAILS } from "@/lib/auth";
-import { OLQS } from "@/lib/wat-data";
 import {
   ENDED_LINE,
   FAREWELL_LINE,
@@ -285,10 +284,12 @@ function MockInterviewPage() {
   async function runAnalysis(finalTurns: InterviewTurn[], endedEarly: boolean) {
     setAnalysisState("pending");
     try {
-      const result = await getInterviewAnalysis(finalTurns, endedEarly);
+      // The server saves the score with the analysis; the browser only saves the transcript.
+      const attempt = attemptIdRef.current
+        ? { id: attemptIdRef.current, anonymousId: user ? undefined : getAnonymousId() }
+        : undefined;
+      const result = await getInterviewAnalysis(finalTurns, endedEarly, attempt);
       setAnalysis(result);
-      const scores = OLQS.map((o) => result.olq_scores?.[o] ?? 0);
-      const composite = Math.round(scores.reduce((a, b) => a + b, 0) / OLQS.length);
       if (attemptIdRef.current) {
         try {
           await updateTestAttempt(
@@ -296,7 +297,6 @@ function MockInterviewPage() {
             finalTurns.map((t) => ({ word: t.question, response: t.answer })),
             result as unknown as object,
             finalTurns.length,
-            composite,
           );
         } catch {
           // The notes are still shown if saving fails.
