@@ -216,7 +216,6 @@ export async function updateSessionStatus(
   status: SessionStatus,
   extras?: {
     session_type?: SessionType
-    practice_scores?: Record<string, unknown>
     ai_observation?: string
     completed_at?: string
   }

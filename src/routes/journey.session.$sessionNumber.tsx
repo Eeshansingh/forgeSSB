@@ -563,8 +563,8 @@ function CalibrationFlow({
   async function saveAndNavigate() {
     if (!aiResult) return;
     try {
+      // practice_scores were saved by the server with the analysis.
       await updateSessionStatus(userId, 1, "complete", {
-        practice_scores: aiResult.olq_scores as Record<string, unknown>,
         ai_observation: aiResult.report,
         completed_at: new Date().toISOString(),
       });

@@ -39,7 +39,8 @@ export async function evaluateBaseline(payload: {
   srt_responses: Array<{ prompt: string; response: string }>;
   profile: { exam_type: string; attempt_number: number };
 }): Promise<BaselineResult> {
-  return callAi<BaselineResult>("baseline", payload);
+  // The server saves the OLQ scores to the candidate's session 1 itself.
+  return callAi<BaselineResult>("baseline", payload, undefined, { number: 1 });
 }
 
 // ── JOURNEY INSIGHTS (cross-session pattern mining) ────────────────────────────
