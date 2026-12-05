@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { saveAnswers, loadAnswers, clearAnswers, type SavedTest } from "@/lib/saved-answers";
 import { WAT_WORDS } from "@/lib/wat-data";
 
 export const Route = createFileRoute("/tests/wat/full/test")({
@@ -13,21 +14,35 @@ export const Route = createFileRoute("/tests/wat/full/test")({
   component: WatTestScreen,
 });
 
+const SAVE_KEY = "wat_full";
 const SECONDS_PER_WORD = 15;
 
 function WatTestScreen() {
   const navigate = useNavigate();
   const stored = sessionStorage.getItem("wat_word_count");
-  const TOTAL_WORDS = stored ? Math.min(parseInt(stored), WAT_WORDS.length) : 60;
+  // A test interrupted by a refresh picks up where it stopped.
+  const [restored] = useState(() => {
+    const saved = loadAnswers<SavedTest<{ word: string; response: string }>>(SAVE_KEY);
+    return saved && !saved.done && saved.items?.length ? saved : null;
+  });
+  const TOTAL_WORDS = restored ? restored.items.length : stored ? Math.min(parseInt(stored), WAT_WORDS.length) : 60;
   const words = useMemo(() => {
+    if (restored) return restored.items;
 	  const shuffled = [...WAT_WORDS].sort(() => Math.random() - 0.5);
 	  return shuffled.slice(0, TOTAL_WORDS);
-  }, [TOTAL_WORDS]);
-  const [index, setIndex] = useState(0);
-  const [response, setResponse] = useState("");
+  }, [TOTAL_WORDS, restored]);
+  const [index, setIndex] = useState(restored?.index ?? 0);
+  const [response, setResponse] = useState(restored?.current ?? "");
   const [timeLeft, setTimeLeft] = useState(SECONDS_PER_WORD);
   const [prevIndex, setPrevIndex] = useState(index);
-  const [allResponses, setAllResponses] = useState<{ word: string; response: string }[]>([]);
+  const [allResponses, setAllResponses] = useState<{ word: string; response: string }[]>(restored?.responses ?? []);
+
+  // Set once the last answer is in, so the in-progress save can't overwrite the finished one.
+  const finishedRef = useRef(false);
+  useEffect(() => {
+    if (finishedRef.current) return;
+    saveAnswers<SavedTest<{ word: string; response: string }>>(SAVE_KEY, { items: words, index, responses: allResponses, current: response, done: false });
+  }, [words, index, allResponses, response]);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -66,7 +81,9 @@ function WatTestScreen() {
     const updated = [...allResponses, { word, response }];
     setAllResponses(updated);
     if (isLast) {
+      finishedRef.current = true;
       sessionStorage.setItem("wat_responses", JSON.stringify(updated));
+      saveAnswers<SavedTest<{ word: string; response: string }>>(SAVE_KEY, { items: words, index, responses: updated, current: "", done: true });
       navigate({ to: "/tests/wat/full/results" });
       return;
     }
@@ -135,7 +152,10 @@ function WatTestScreen() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate({ to: "/tests" })}
+                  onClick={() => {
+                    clearAnswers(SAVE_KEY);
+                    navigate({ to: "/tests" });
+                  }}
                   className="border border-gold bg-gold/10 px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-gold transition-all hover:bg-gold hover:text-primary-foreground"
                 >
                   Yes, End Session

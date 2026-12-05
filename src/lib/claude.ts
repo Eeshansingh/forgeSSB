@@ -1,68 +1,36 @@
-export const CLAUDE_MODELS = {
-  fast: "claude-haiku-5-5",
-  analysis: "claude-sonnet-5-5",
-} as const;
+// Browser client for the server-side AI endpoint (api/claude.ts).
+// The browser sends only the task name and the candidate's data. Prompts, models and
+// token limits live on the server.
 
-export async function callClaudeJson<T = unknown>(opts: {
-  model: string;
-  system: string;
-  user: string;
-  maxTokens: number;
-}): Promise<T> {
-  const res = await fetch("/api/claude", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      model: opts.model,
-      max_tokens: opts.maxTokens,
-      system: opts.system,
-      messages: [{ role: "user", content: opts.user }],
-    }),
-  });
+export type AiTask =
+  | "wat_practice"
+  | "srt_practice"
+  | "wat_full"
+  | "srt_full"
+  | "baseline"
+  | "journey_insights"
+  | "interview_turn"
+  | "interview_analysis";
 
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new Error(`Claude API ${res.status}: ${data?.error?.message ?? "request failed"}`);
+export class AiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) {
+    super(`AI request failed (${status} ${code})`);
+    this.status = status;
+    this.code = code;
   }
-  const raw: string = (data?.content ?? [])
-    .filter((b: { type?: string }) => b.type === "text")
-    .map((b: { text: string }) => b.text)
-    .join("");
-  if (!raw.trim() && data?.stop_reason === "max_tokens") throw new Error("Claude reply was cut off");
-  if (data?.stop_reason === "refusal") throw new Error("Claude declined the request");
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start === -1 || end <= start) throw new Error("Claude returned no JSON");
-  return JSON.parse(raw.slice(start, end + 1)) as T;
 }
 
-export type ChatMessage = { role: "user" | "assistant"; content: string };
-
-export async function callClaudeText(opts: {
-  model: string;
-  system: string;
-  messages: ChatMessage[];
-  maxTokens: number;
-}): Promise<string> {
+export async function callAi<T = unknown>(task: AiTask, input: unknown): Promise<T> {
   const res = await fetch("/api/claude", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      model: opts.model,
-      max_tokens: opts.maxTokens,
-      system: opts.system,
-      messages: opts.messages,
-    }),
+    body: JSON.stringify({ task, input }),
   });
   const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new Error(`Claude API ${res.status}: ${data?.error?.message ?? "request failed"}`);
+  if (!res.ok || !data || !("result" in data)) {
+    throw new AiError(res.status, data?.error?.code ?? "request_failed");
   }
-  const text: string = (data?.content ?? [])
-    .filter((b: { type?: string }) => b.type === "text")
-    .map((b: { text: string }) => b.text)
-    .join("")
-    .trim();
-  if (!text) throw new Error("Claude returned an empty reply");
-  return text;
+  return data.result as T;
 }

@@ -1,9 +1,13 @@
-// Server-side proxy for Anthropic calls so the API key never ships to the browser.
+// Server-side AI endpoint. The browser sends { task, input }: the name of an AI task and the
+// candidate's data. Prompts, models and token limits live here and never leave the server.
 // Requires the ANTHROPIC_API_KEY environment variable (no VITE_ prefix) in Vercel.
+import { TASKS, isTaskName, type Task, type TaskName } from "./_lib/tasks.js";
+import { allow } from "./_lib/rate-limit.js";
 
-const ALLOWED_MODELS = new Set(["claude-haiku-5-5", "claude-sonnet-5-5"]);
-const MAX_TOKENS_CAP = 16000;
-const MAX_INPUT_CHARS = 60000;
+const ENDPOINT = "/api/claude";
+const MAX_BODY_CHARS = 120_000;
+// Don't start a retry this late: the function would time out before it finished.
+const RETRY_CUTOFF_MS = 120_000;
 
 function originAllowed(request: Request): boolean {
   const source = request.headers.get("origin") ?? request.headers.get("referer") ?? "";
@@ -13,52 +17,80 @@ function originAllowed(request: Request): boolean {
       host === "forgessb.com" ||
       host === "www.forgessb.com" ||
       host === "localhost" ||
-      host.endsWith(".vercel.app")
+      // This project's own preview deployments only, not every site on vercel.app.
+      /^forge-[a-z0-9-]+-eeshan-singhs-projects\.vercel\.app$/.test(host)
     );
   } catch {
     return false;
   }
 }
 
-function json(body: unknown, status: number): Response {
+function json(body: unknown, status: number, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...extra },
   });
 }
 
-export async function POST(request: Request): Promise<Response> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return json({ error: { message: "Server is missing ANTHROPIC_API_KEY" } }, 500);
-  if (!originAllowed(request)) return json({ error: { message: "Forbidden" } }, 403);
+const fail = (code: string, status: number, extra?: Record<string, string>) => json({ error: { code } }, status, extra);
 
-  let body: { model?: string; system?: string; messages?: { role: string; content: string }[]; max_tokens?: number };
+function clientIp(request: Request): string {
+  // Vercel sets x-real-ip itself; a caller can't rotate it to reset their limit.
+  const real = request.headers.get("x-real-ip");
+  if (real) return real.trim();
+  const fwd = request.headers.get("x-forwarded-for")?.split(",");
+  return (fwd?.[fwd.length - 1] ?? "unknown").trim();
+}
+
+// One line per model call. Never includes the candidate's name, email or answers.
+function logCall(entry: {
+  task: TaskName;
+  model: string;
+  attempt: number;
+  status: number;
+  input_tokens?: number;
+  output_tokens?: number;
+  latency_ms: number;
+  schema: "pass" | "fail" | "n/a";
+}) {
+  console.log(JSON.stringify({ endpoint: ENDPOINT, ...entry }));
+}
+
+type AnthropicReply = {
+  content?: { type?: string; text?: string }[];
+  stop_reason?: string;
+  usage?: { input_tokens?: number; output_tokens?: number };
+};
+
+function extractJson(data: AnthropicReply): unknown {
+  if (data.stop_reason === "refusal") return undefined;
+  const raw = (data.content ?? [])
+    .filter((b) => b.type === "text")
+    .map((b) => b.text ?? "")
+    .join("");
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start === -1 || end <= start) return undefined;
   try {
-    body = await request.json();
+    return JSON.parse(raw.slice(start, end + 1));
   } catch {
-    return json({ error: { message: "Invalid JSON" } }, 400);
+    return undefined;
   }
+}
 
-  const { model, system, messages, max_tokens } = body;
-  if (!model || !ALLOWED_MODELS.has(model)) return json({ error: { message: "Model not allowed" } }, 400);
-  if (typeof system !== "string" || !Array.isArray(messages) || messages.length === 0) {
-    return json({ error: { message: "Invalid request" } }, 400);
-  }
-  const size = system.length + messages.reduce((n, m) => n + String(m.content ?? "").length, 0);
-  if (size > MAX_INPUT_CHARS) return json({ error: { message: "Input too large" } }, 413);
-
+async function callModel(apiKey: string, t: Task, user: string): Promise<{ status: number; data?: AnthropicReply }> {
   const headers: Record<string, string> = {
     "x-api-key": apiKey,
     "anthropic-version": "2023-06-01",
     "content-type": "application/json",
   };
   const payload: Record<string, unknown> = {
-    model,
-    system,
-    messages: messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content ?? "") })),
-    max_tokens: Math.min(Number(max_tokens) || 1000, MAX_TOKENS_CAP),
+    model: t.model,
+    system: t.system,
+    messages: [{ role: "user", content: user }],
+    max_tokens: t.maxTokens,
   };
-  if (model === "claude-haiku-5-5") {
+  if (t.model === "claude-haiku-5-5") {
     // Haiku 5.5 thinks by default; these are short, latency-sensitive turns, and thinking
     // otherwise eats max_tokens and can leave the text reply empty.
     payload.thinking = { type: "disabled" };
@@ -68,15 +100,77 @@ export async function POST(request: Request): Promise<Response> {
     headers["anthropic-beta"] = "server-side-fallback-2026-07-01";
     payload.fallbacks = "default";
   }
-
-  const upstream = await fetch("https://api.anthropic.com/v1/messages", {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
   });
+  const data = (await res.json().catch(() => undefined)) as AnthropicReply | undefined;
+  return { status: res.status, data };
+}
 
-  return new Response(await upstream.text(), {
-    status: upstream.status,
-    headers: { "content-type": "application/json" },
-  });
+export async function POST(request: Request): Promise<Response> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return fail("not_configured", 500);
+  if (!originAllowed(request)) return fail("forbidden", 403);
+
+  const text = await request.text();
+  if (text.length > MAX_BODY_CHARS) return fail("too_large", 413);
+  let body: { task?: unknown; input?: unknown };
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return fail("invalid_json", 400);
+  }
+
+  if (!isTaskName(body.task)) return fail("unknown_task", 400);
+  const name = body.task;
+  const t = TASKS[name] as Task;
+
+  const parsed = t.input.safeParse(body.input);
+  if (!parsed.success) return fail("invalid_input", 400);
+  if (t.junk(parsed.data)) return fail("empty_input", 422);
+
+  const limit = allow(clientIp(request), t.heavy);
+  if (!limit.ok) return fail("rate_limited", 429, { "retry-after": String(limit.retryAfterSeconds) });
+
+  const user = t.user(parsed.data);
+  const started = Date.now();
+
+  // On a bad reply (no JSON, wrong shape) or an upstream hiccup, retry once, then give up.
+  let lastCode = "bad_reply";
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const callStart = Date.now();
+    let status = 0;
+    let data: AnthropicReply | undefined;
+    try {
+      ({ status, data } = await callModel(apiKey, t, user));
+    } catch {
+      status = 0;
+    }
+    const usage = data?.usage ?? {};
+    const base = {
+      task: name,
+      model: t.model,
+      attempt,
+      status,
+      input_tokens: usage.input_tokens,
+      output_tokens: usage.output_tokens,
+      latency_ms: Date.now() - callStart,
+    };
+
+    const retryable = status === 0 || status === 429 || status >= 500;
+    if (status !== 200) {
+      logCall({ ...base, schema: "n/a" });
+      if (!retryable) return fail("upstream_error", 502);
+      lastCode = "upstream_error";
+    } else {
+      const result = t.reply.safeParse(extractJson(data ?? {}));
+      logCall({ ...base, schema: result.success ? "pass" : "fail" });
+      if (result.success) return json({ result: result.data }, 200);
+      lastCode = "bad_reply";
+    }
+    if (Date.now() - started > RETRY_CUTOFF_MS) break;
+  }
+  return fail(lastCode, 502);
 }

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { getSRTFullAnalysis } from "@/lib/srt-anthropic";
 import { SRT_SITUATIONS } from "@/lib/srt-data";
 import { getTestAttempts, getUserPurchase, recordTestAttempt, signInWithGoogle, supabase, updateTestAttempt } from "@/lib/supabase";
+import { AiFailure } from "@/components/AiFailure";
+import { saveAnswers, loadAnswers, clearAnswers, type SavedTest } from "@/lib/saved-answers";
 import { AnalysisLoading } from "@/components/AnalysisLoading";
 import { TestResultsReport, type ResultsAnalysis } from "@/components/results/TestResultsReport";
 import { ADMIN_EMAILS } from '../lib/auth'
@@ -39,6 +41,9 @@ function getAnonymousId() {
   return generated;
 }
 
+type SavedPractice<R> = SavedTest<R> & { mode?: "timed" | "untimed" };
+const SAVE_KEY = "srt_practice";
+
 function PracticePage() {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>("setup");
@@ -61,6 +66,25 @@ function PracticePage() {
   const [analysis, setAnalysis] = useState<ResultsAnalysis | null>(null);
   const [loadingAnalysis, setLoadingAnalysis] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+
+  // Brings back a test that was interrupted by a refresh or a failed analysis.
+  function restoreSaved(): boolean {
+    const saved = loadAnswers<SavedPractice<SrtResponse>>(SAVE_KEY);
+    if (!saved || !saved.items?.length) return false;
+    setSituations(saved.items);
+    setIndex(saved.index);
+    setAllResponses(saved.responses);
+    setResponse(saved.current);
+    if (saved.mode) setMode(saved.mode);
+    setPhase(saved.done ? "results" : "test");
+    return true;
+  }
+
+  useEffect(() => {
+    if (phase !== "test" || !situations.length) return;
+    saveAnswers<SavedPractice<SrtResponse>>(SAVE_KEY, { items: situations, index, responses: allResponses, current: response, done: false, mode });
+  }, [mode, phase, situations, index, allResponses, response]);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -80,6 +104,10 @@ function PracticePage() {
         setUser(authUser);
         if (authUser?.email) {
           setWaitlistEmail(authUser.email);
+        }
+        if (restoreSaved()) {
+          setAccessState("allowed");
+          return;
         }
 
         if (!authUser) {
@@ -148,9 +176,11 @@ function PracticePage() {
     if (phase !== "results" || !allResponses.length) return;
     const run = async () => {
       setLoadingAnalysis(true);
+      setError(null);
       try {
         const result = (await getSRTFullAnalysis(allResponses)) as ResultsAnalysis;
         setAnalysis(result);
+        clearAnswers(SAVE_KEY);
         const attemptId = sessionStorage.getItem("forgessb_current_attempt_id");
         if (attemptId) {
           await updateTestAttempt(
@@ -167,7 +197,7 @@ function PracticePage() {
       }
     };
     void run();
-  }, [phase, allResponses]);
+  }, [phase, allResponses, retryCount]);
 
   async function startSession() {
     const {
@@ -256,6 +286,7 @@ function PracticePage() {
     setAllResponses(updated);
     if (isLast) {
       sessionStorage.setItem("srt_practice_responses", JSON.stringify(updated));
+      saveAnswers<SavedPractice<SrtResponse>>(SAVE_KEY, { items: situations, index, responses: updated, current: "", done: true, mode });
       setPhase("results");
       return;
     }
@@ -468,7 +499,10 @@ function PracticePage() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate({ to: "/tests" })}
+                  onClick={() => {
+                    clearAnswers(SAVE_KEY);
+                    navigate({ to: "/tests" });
+                  }}
                   className="border border-gold bg-gold/10 px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-gold transition-all hover:bg-gold hover:text-primary-foreground"
                 >
                   Yes, End Session
@@ -543,7 +577,18 @@ function PracticePage() {
     return <AnalysisLoading />;
   }
 
-  if (error || !analysis) {
+  if (error) {
+    return (
+      <AiFailure
+        message="We could not score your answers."
+        onRetry={() => setRetryCount((c) => c + 1)}
+        backTo="/tests/srt"
+        backLabel="Return to Practice Hub"
+      />
+    );
+  }
+
+  if (!analysis) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-6">
         <p className="font-mono text-xs uppercase tracking-[0.3em] text-danger">{error ?? "Something went wrong."}</p>

@@ -1,5 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { AiFailure } from "@/components/AiFailure";
+import { saveAnswers, loadAnswers, clearAnswers } from "@/lib/saved-answers";
 import { getPracticeFeedback } from "@/lib/anthropic";
 import { getSRTPracticeFeedback } from "@/lib/srt-anthropic";
 import { WAT_WORDS, OLQ_WAT_WORDS, JOURNEY_TO_SCORING_OLQ } from "@/lib/wat-data";
@@ -45,6 +47,9 @@ const SECONDS_SRT = 30;
 const SINGLE_REPS = 10;
 const MIX_ROUNDS = 3;
 const DRILL_ATTEMPT_KEY = "forgessb_drill_attempt_id";
+const SAVE_KEY = "drill";
+
+type SavedDrill = { format: DrillFormat; items: DrillItem[]; repIndex: number; reps: DrillRep[]; response: string };
 
 function average(nums: number[]): number {
   if (!nums.length) return 0;
@@ -108,9 +113,25 @@ function DrillPage() {
         return;
       }
       setAccessState("allowed");
+      // A drill interrupted by a refresh or a failed score picks up where it stopped.
+      const saved = loadAnswers<SavedDrill>(SAVE_KEY);
+      if (saved?.items?.length) {
+        setFormat(saved.format);
+        setItems(saved.items);
+        setRepIndex(saved.repIndex);
+        setReps(saved.reps);
+        setResponse(saved.response);
+        setTimeLeft(saved.items[saved.repIndex]?.format === "srt" ? SECONDS_SRT : SECONDS_WAT);
+        setPhase("active");
+      }
     };
     void run();
   }, [navigate]);
+
+  useEffect(() => {
+    if (phase !== "active" || !items.length) return;
+    saveAnswers<SavedDrill>(SAVE_KEY, { format, items, repIndex, reps, response });
+  }, [phase, format, items, repIndex, reps, response]);
 
   useEffect(() => {
     if (phase === "active" && !scoring) inputRef.current?.focus();
@@ -121,7 +142,8 @@ function DrillPage() {
   const isLast = repIndex >= totalReps - 1;
 
   useEffect(() => {
-    if (phase !== "active" || !current || scoring) return;
+    // After a failed score the clock stops; the candidate retries with the button.
+    if (phase !== "active" || !current || scoring || error) return;
     if (timeLeft <= 0) {
       void submitRep();
       return;
@@ -129,7 +151,7 @@ function DrillPage() {
     const t = window.setTimeout(() => setTimeLeft((s) => s - 1), 1000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, timeLeft, current, scoring]);
+  }, [phase, timeLeft, current, scoring, error]);
 
   async function startDrill() {
     const seq = buildSequence(format, olq);
@@ -185,7 +207,7 @@ function DrillPage() {
         setTimeLeft(next?.format === "srt" ? SECONDS_SRT : SECONDS_WAT);
       }
     } catch {
-      setError("Scoring failed. Please try again.");
+      setError("We could not score this answer.");
     } finally {
       setScoring(false);
     }
@@ -193,6 +215,7 @@ function DrillPage() {
 
   async function finishDrill(finalReps: DrillRep[]) {
     setPhase("done");
+    clearAnswers(SAVE_KEY);
     const attemptId = sessionStorage.getItem(DRILL_ATTEMPT_KEY);
     if (!attemptId) return;
     const watReps = finalReps.filter((r) => r.format === "wat");
@@ -212,6 +235,7 @@ function DrillPage() {
   }
 
   function resetToSetup() {
+    clearAnswers(SAVE_KEY);
     setPhase("setup");
     setItems([]);
     setRepIndex(0);
@@ -384,7 +408,12 @@ function DrillPage() {
                 </button>
               </div>
               {error && (
-                <p className="mt-3 text-center font-mono text-[11px] text-danger">{error}</p>
+                <AiFailure
+                  className="mt-4 flex flex-col items-center gap-3 text-center"
+                  message={error}
+                  retrying={scoring}
+                  onRetry={() => void submitRep()}
+                />
               )}
             </form>
           </div>

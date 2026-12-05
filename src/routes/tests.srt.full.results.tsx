@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getSRTFullAnalysis } from "@/lib/srt-anthropic";
 import { supabase, updateTestAttempt, formatDisplayName, signInWithGoogle } from "@/lib/supabase";
+import { AiFailure } from "@/components/AiFailure";
+import { loadAnswers, clearAnswers, type SavedTest } from "@/lib/saved-answers";
 import { AnalysisLoading } from "@/components/AnalysisLoading";
 import { TestResultsReport, type ResultsAnalysis } from "@/components/results/TestResultsReport";
 
@@ -26,12 +28,17 @@ function ResultsPage() {
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser>(null);
   const [showFirstAttemptPrompt, setShowFirstAttemptPrompt] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     const run = async () => {
       setLoading(true);
+      setError(null);
       try {
-        const stored = sessionStorage.getItem("srt_responses");
+        const saved = loadAnswers<SavedTest<{ situation: string; response: string }>>("srt_full");
+        // A finished run saved on this device is newer than any copy left in this tab.
+        const stored =
+          saved?.done ? JSON.stringify(saved.responses) : sessionStorage.getItem("srt_responses");
         if (!stored) {
           setError("No responses found. Please complete the test first.");
           return;
@@ -49,6 +56,7 @@ function ResultsPage() {
 
         const dataAnalysis = (await getSRTFullAnalysis(parsed)) as ResultsAnalysis;
         setAnalysis(dataAnalysis);
+        clearAnswers("srt_full");
 
         const attemptId = sessionStorage.getItem("forgessb_current_attempt_id");
         if (attemptId) {
@@ -69,17 +77,28 @@ function ResultsPage() {
         }
       } catch (err) {
         console.error(err);
-        setError("Analysis failed. Please try again.");
+        setError("We could not score your answers.");
       } finally {
         setLoading(false);
       }
     };
 
     void run();
-  }, []);
+  }, [retryCount]);
 
   if (loading) {
     return <AnalysisLoading />;
+  }
+
+  if (error && responses.length) {
+    return (
+      <AiFailure
+        message={error}
+        onRetry={() => setRetryCount((c) => c + 1)}
+        backTo="/tests/srt/full/instructions"
+        backLabel="Return to Instructions"
+      />
+    );
   }
 
   if (error || !analysis) {
