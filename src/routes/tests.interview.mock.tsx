@@ -286,7 +286,7 @@ function MockInterviewPage() {
     try {
       // The server saves the score with the analysis; the browser only saves the transcript.
       const attempt = attemptIdRef.current
-        ? { id: attemptIdRef.current, anonymousId: user ? undefined : getAnonymousId() }
+        ? { id: attemptIdRef.current, anonymousId: getAnonymousId() }
         : undefined;
       const result = await getInterviewAnalysis(finalTurns, endedEarly, attempt);
       setAnalysis(result);

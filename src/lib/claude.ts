@@ -25,26 +25,21 @@ export class AiError extends Error {
 // The test attempt a scored analysis belongs to. The server saves the score itself.
 export type AttemptRef = { id: string; anonymousId?: string };
 
-// The signed-in candidate's access token, read from the session supabase-js keeps in
-// localStorage, so the server can save a score as that candidate.
-function accessToken(): string | null {
+// The signed-in candidate's access token, so the server can save a score as that
+// candidate. getSession refreshes an expired token first.
+async function accessToken(): Promise<string | null> {
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && /^sb-.+-auth-token$/.test(k)) {
-        const token = JSON.parse(localStorage.getItem(k) ?? "null")?.access_token;
-        if (typeof token === "string" && token) return token;
-      }
-    }
+    const { supabase } = await import("./supabase");
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
   } catch {
-    // No session.
+    return null;
   }
-  return null;
 }
 
 export async function callAi<T = unknown>(task: AiTask, input: unknown, attempt?: AttemptRef): Promise<T> {
   const headers: Record<string, string> = { "content-type": "application/json" };
-  const token = attempt ? accessToken() : null;
+  const token = attempt ? await accessToken() : null;
   if (token) headers.authorization = `Bearer ${token}`;
   const res = await fetch("/api/claude", {
     method: "POST",
