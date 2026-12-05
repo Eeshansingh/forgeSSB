@@ -54,16 +54,16 @@ function ResultsPage() {
           setShowFirstAttemptPrompt(true);
         }
 
-        const dataAnalysis = (await getSRTFullAnalysis(parsed)) as ResultsAnalysis;
+        // The server saves the score with the analysis; the browser only saves the answers.
+        const attemptId = sessionStorage.getItem("forgessb_current_attempt_id");
+        const attempt = attemptId
+          ? { id: attemptId, anonymousId: localStorage.getItem("forgessb_anonymous_id") ?? undefined }
+          : undefined;
+        const dataAnalysis = (await getSRTFullAnalysis(parsed, attempt)) as ResultsAnalysis;
         setAnalysis(dataAnalysis);
         clearAnswers("srt_full");
 
-        const attemptId = sessionStorage.getItem("forgessb_current_attempt_id");
         if (attemptId) {
-          const olqVals = Object.values(dataAnalysis.olq_scores);
-          const compositeScore = olqVals.length
-            ? Math.round(olqVals.reduce((a, b) => a + b, 0) / olqVals.length)
-            : undefined;
           const fullName = authUser?.user_metadata?.full_name as string | undefined;
           const displayName = fullName ? formatDisplayName(fullName) : undefined;
           await updateTestAttempt(
@@ -71,7 +71,7 @@ function ResultsPage() {
             parsed as unknown as { word: string; response: string }[],
             dataAnalysis as unknown as object,
             parsed.length,
-            compositeScore,
+            undefined,
             displayName
           );
         }

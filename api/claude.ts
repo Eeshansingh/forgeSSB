@@ -3,6 +3,7 @@
 // Requires the ANTHROPIC_API_KEY environment variable (no VITE_ prefix) in Vercel.
 import { TASKS, isTaskName, type Task, type TaskName } from "./_lib/tasks.js";
 import { allow } from "./_lib/rate-limit.js";
+import { saveAttemptScore, attemptRef } from "./_lib/save-score.js";
 
 const ENDPOINT = "/api/claude";
 const MAX_BODY_CHARS = 120_000;
@@ -116,7 +117,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const text = await request.text();
   if (text.length > MAX_BODY_CHARS) return fail("too_large", 413);
-  let body: { task?: unknown; input?: unknown };
+  let body: { task?: unknown; input?: unknown; attempt?: unknown };
   try {
     body = JSON.parse(text);
   } catch {
@@ -167,7 +168,15 @@ export async function POST(request: Request): Promise<Response> {
     } else {
       const result = t.reply.safeParse(extractJson(data ?? {}));
       logCall({ ...base, schema: result.success ? "pass" : "fail" });
-      if (result.success) return json({ result: result.data }, 200);
+      if (result.success) {
+        // Scored tasks save the score themselves; the browser has no way to write one.
+        const attempt = t.score ? attemptRef.safeParse(body.attempt) : undefined;
+        if (t.score && attempt?.success) {
+          const saved = await saveAttemptScore(request, attempt.data, (t.score as (r: unknown) => number)(result.data));
+          console.log(JSON.stringify({ endpoint: ENDPOINT, task: name, score_saved: saved }));
+        }
+        return json({ result: result.data }, 200);
+      }
       lastCode = "bad_reply";
     }
     if (Date.now() - started > RETRY_CUTOFF_MS) break;

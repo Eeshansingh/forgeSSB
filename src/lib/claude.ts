@@ -22,11 +22,29 @@ export class AiError extends Error {
   }
 }
 
-export async function callAi<T = unknown>(task: AiTask, input: unknown): Promise<T> {
+// The test attempt a scored analysis belongs to. The server saves the score itself.
+export type AttemptRef = { id: string; anonymousId?: string };
+
+// The signed-in candidate's access token, so the server can save a score as that
+// candidate. getSession refreshes an expired token first.
+async function accessToken(): Promise<string | null> {
+  try {
+    const { supabase } = await import("./supabase");
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function callAi<T = unknown>(task: AiTask, input: unknown, attempt?: AttemptRef): Promise<T> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  const token = attempt ? await accessToken() : null;
+  if (token) headers.authorization = `Bearer ${token}`;
   const res = await fetch("/api/claude", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ task, input }),
+    headers,
+    body: JSON.stringify(attempt ? { task, input, attempt } : { task, input }),
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data || !("result" in data)) {

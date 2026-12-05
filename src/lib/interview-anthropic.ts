@@ -1,4 +1,4 @@
-import { callAi } from "./claude";
+import { callAi, type AttemptRef } from "./claude";
 
 export const INTERVIEW_SECONDS = 5 * 60;
 export const OFFICER_NAME = "Colonel R. Menon";
@@ -53,6 +53,10 @@ export type InterviewAnalysis = {
   officer_note: string;
 };
 
-export async function getInterviewAnalysis(turns: InterviewTurn[], endedEarly = false): Promise<InterviewAnalysis> {
-  return callAi<InterviewAnalysis>("interview_analysis", { turns, endedEarly });
+export async function getInterviewAnalysis(
+  turns: InterviewTurn[],
+  endedEarly = false,
+  attempt?: AttemptRef,
+): Promise<InterviewAnalysis> {
+  return callAi<InterviewAnalysis>("interview_analysis", { turns, endedEarly }, attempt);
 }

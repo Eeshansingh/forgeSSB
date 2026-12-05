@@ -227,7 +227,20 @@ export type Task<I = unknown> = {
   junk: (input: I) => string | null;
   user: (input: I) => string;
   reply: z.ZodType;
+  // For tasks whose result is saved as a score on test_attempts: the 0-100 score,
+  // computed here on the server from the validated reply. The browser never sends one.
+  score?: (reply: never) => number;
 };
+
+const clampScore = (n: number) => Math.max(0, Math.min(100, Math.round(Number.isFinite(n) ? n : 0)));
+// Average of every OLQ score the model returned (what the results page showed before).
+const averageOlq = (reply: { olq_scores: Record<string, number> }) => {
+  const vals = Object.values(reply.olq_scores);
+  return clampScore(vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0);
+};
+// Average over the 15 OLQs, counting a missing one as 0 (what the interview page did).
+const averageAllOlqs = (reply: { olq_scores?: Record<string, number> }) =>
+  clampScore(OLQS.reduce((a, o) => a + (reply.olq_scores?.[o] ?? 0), 0) / OLQS.length);
 
 function task<I>(t: Task<I>): Task<I> {
   return t;
@@ -266,6 +279,7 @@ export const TASKS = {
         .map((r, n) => `${n + 1}. Word: "${r.word}" | Response: "${r.response || "[no response]"}"`)
         .join("\n")}`,
     reply: fullReply,
+    score: averageOlq,
   }),
   srt_full: task({
     model: MODELS.analysis,
@@ -279,6 +293,7 @@ export const TASKS = {
         .map((r, n) => `${n + 1}. Situation: "${r.situation}" | Response: "${r.response || "[no response]"}"`)
         .join("\n")}`,
     reply: fullReply,
+    score: averageOlq,
   }),
   baseline: task({
     model: MODELS.analysis,
@@ -335,6 +350,7 @@ export const TASKS = {
     junk: (i) => (i.turns.some((t) => hasWords(t.answer)) ? null : "every answer is empty"),
     user: interviewAnalysisUser,
     reply: interviewAnalysisReply,
+    score: averageAllOlqs,
   }),
 } as const;
 
