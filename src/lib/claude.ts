@@ -37,14 +37,22 @@ async function accessToken(): Promise<string | null> {
   }
 }
 
-export async function callAi<T = unknown>(task: AiTask, input: unknown, attempt?: AttemptRef): Promise<T> {
+// The Journey session whose baseline scores the server saves (only session 1).
+export type SessionRef = { number: 1 };
+
+export async function callAi<T = unknown>(
+  task: AiTask,
+  input: unknown,
+  attempt?: AttemptRef,
+  session?: SessionRef,
+): Promise<T> {
   const headers: Record<string, string> = { "content-type": "application/json" };
-  const token = attempt ? await accessToken() : null;
+  const token = attempt || session ? await accessToken() : null;
   if (token) headers.authorization = `Bearer ${token}`;
   const res = await fetch("/api/claude", {
     method: "POST",
     headers,
-    body: JSON.stringify(attempt ? { task, input, attempt } : { task, input }),
+    body: JSON.stringify({ task, input, ...(attempt && { attempt }), ...(session && { session }) }),
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data || !("result" in data)) {

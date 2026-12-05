@@ -215,4 +215,34 @@ describe("score saving", () => {
     const res = await POST(req({ ...watFull, attempt: { id: ATTEMPT } }));
     expect(res.status).toBe(200);
   });
+
+  describe("Journey baseline scores", () => {
+    const baselineReply = { olq_scores: olq(58), patterns: ["p"], development_areas: ["d"], composite: 0, report: "r" };
+    const baseline = {
+      task: "baseline",
+      input: {
+        mcq_answers: [{ question: "q", chosen_option: "a" }],
+        srt_responses: [{ prompt: "p", response: "I would help." }],
+        profile: { exam_type: "nda", attempt_number: 1 },
+      },
+    };
+
+    it("saves the OLQ scores to session 1 as the signed-in candidate", async () => {
+      fetchMock.mockResolvedValueOnce(modelReply(baselineReply)).mockResolvedValueOnce(new Response(null, { status: 204 }));
+      const res = await POST(req({ ...baseline, session: { number: 1 } }, { origin: ORIGIN, authorization: "Bearer user.jwt.token" }));
+      expect(res.status).toBe(200);
+      const [url, init] = fetchMock.mock.calls[1];
+      expect(url).toBe("https://db.example.supabase.co/rest/v1/rpc/set_session_practice_scores");
+      expect(init.headers.authorization).toBe("Bearer user.jwt.token");
+      expect(JSON.parse(init.body)).toEqual({ p_server_key: "server-only-key", p_session_number: 1, p_scores: olq(58) });
+    });
+
+    it("saves nothing when signed out, for another session, or without a session", async () => {
+      fetchMock.mockResolvedValue(modelReply(baselineReply));
+      await POST(req({ ...baseline, session: { number: 1 } }));
+      await POST(req({ ...baseline, session: { number: 2 } }, { origin: ORIGIN, authorization: "Bearer user.jwt.token" }));
+      await POST(req(baseline, { origin: ORIGIN, authorization: "Bearer user.jwt.token" }));
+      expect(fetchMock.mock.calls.every(([u]) => String(u).includes("anthropic"))).toBe(true);
+    });
+  });
 });
