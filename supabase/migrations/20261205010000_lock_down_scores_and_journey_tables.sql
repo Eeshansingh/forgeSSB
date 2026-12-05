@@ -7,9 +7,9 @@
 --    in Supabase Vault (secret name: score_writer_key).
 -- 3. The anonymous-attempt claim flow (claim_anon_attempts) is unchanged.
 -- 4. Leaderboard reads stay closed: users still read only their own attempts.
--- The Vault secret itself is not in this file. It is created once, out of band, with
--- vault.create_secret(<value>, 'score_writer_key'); the same value is SCORE_WRITER_KEY
--- in Vercel.
+-- The key is not in this file. SCORE_WRITER_KEY (Vercel env) holds it; Vault holds only
+-- its SHA-256 hex, created once out of band with
+-- vault.create_secret(<sha256 hex of the key>, 'score_writer_key').
 
 begin;
 
@@ -116,7 +116,9 @@ begin
   from vault.decrypted_secrets
   where name = 'score_writer_key'
   limit 1;
-  if v_key is null or p_server_key is null or p_server_key <> v_key then
+  -- Vault holds the SHA-256 hex of the key, never the key itself.
+  if v_key is null or p_server_key is null
+     or encode(pg_catalog.sha256(pg_catalog.convert_to(p_server_key, 'UTF8')), 'hex') <> v_key then
     raise exception 'not allowed' using errcode = '42501';
   end if;
   if p_score is null or p_score < 0 or p_score > 100 then

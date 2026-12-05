@@ -69,7 +69,7 @@ await db.exec(`insert into auth.users (id, email) values ('${A}', 'a@test.local'
 const policiesBefore = (await db.query("select tablename, policyname, cmd, roles::text from pg_policies where schemaname='public' order by 1,2")).rows;
 
 await db.exec(readFileSync(migrationPath, "utf8"));
-await db.exec(`insert into vault.secrets values ('score_writer_key', '${KEY}');`);
+await db.exec(`insert into vault.secrets values ('score_writer_key', encode(sha256(convert_to('${KEY}', 'UTF8')), 'hex'));`);
 const policiesAfter = (await db.query("select tablename, policyname, cmd, roles::text from pg_policies where schemaname='public' order by 1,2")).rows;
 
 // Seed rows as the database owner.
