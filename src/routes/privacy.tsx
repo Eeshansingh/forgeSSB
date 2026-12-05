@@ -55,7 +55,8 @@ function Privacy() {
           <strong>Usage</strong>: pages you visit, what you click or tap (including the text on buttons and links), and,
           where it's turned on, recordings of how you move through the app. It never includes what you type into an
           answer box. PostHog keeps an ID in your browser to recognise repeat visits, and links your usage to your
-          account and email once you sign in. This applies to signed-out visitors too.
+          account ID (a random code, not your name or email) once you sign in. This applies to signed-out visitors
+          too.
         </li>
       </ul>
 

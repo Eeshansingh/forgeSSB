@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { identifyUser } from './analytics'
+import { identifyUser, resetAnalyticsUser } from './analytics'
 import { adoptAnonymousAnswers, clearAllAnswers } from './saved-answers'
 import { accountHasConfirmedAge, ageConfirmedHere, forgetAgeHere } from './age-gate'
 import type { SessionType } from './journey-content'
@@ -11,7 +11,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_IN' && session?.user) {
-    identifyUser(session.user.id, { email: session.user.email })
+    identifyUser(session.user.id)
     adoptAnonymousAnswers(session.user.id)
     // The candidate confirmed 18+ before signing in: save it on the account.
     if (!accountHasConfirmedAge(session.user) && ageConfirmedHere()) {
@@ -66,6 +66,7 @@ export async function signInWithGoogle() {
 export async function signOut() {
   clearAllAnswers()
   forgetAgeHere()
+  resetAnalyticsUser()
   await supabase.auth.signOut()
 }
 

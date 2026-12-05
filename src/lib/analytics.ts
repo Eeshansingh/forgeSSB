@@ -4,8 +4,15 @@ export const track = (event: string, properties?: Record<string, unknown>) => {
   posthog.capture(event, properties)
 }
 
-export const identifyUser = (userId: string, properties?: Record<string, unknown>) => {
-  posthog.identify(userId, properties)
+// Identifies a signed-in user to PostHog by account id only. Never pass an email, a
+// name or answers: PostHog is a third party in the US.
+export const identifyUser = (userId: string) => {
+  posthog.identify(userId)
+}
+
+// Forgets the signed-in user on this device, so the next person isn't merged with them.
+export const resetAnalyticsUser = () => {
+  posthog.reset()
 }
 
 export const EVENTS = {
