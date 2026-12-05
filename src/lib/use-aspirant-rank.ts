@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { FLAGS } from "@/lib/flags";
 
 export type AspirantRank = {
   rank: number | null;
@@ -19,6 +20,11 @@ export function useAspirantRank(testType: "wat" | "srt", score: number): Aspiran
   useEffect(() => {
     let mounted = true;
     const run = async () => {
+      // With the leaderboard off there is no rank to show (see src/lib/flags.ts).
+      if (!FLAGS.leaderboard) {
+        if (mounted) setState({ ...INITIAL, ready: true });
+        return;
+      }
       try {
         const { data: { user } } = await supabase.auth.getUser();
         const isLoggedIn = !!user;
