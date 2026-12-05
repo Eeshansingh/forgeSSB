@@ -2,6 +2,7 @@ import { Outlet, Link, createRootRoute, useLocation } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { TopNav } from "../components/TopNav";
 import { Footer } from "../components/Footer";
+import { AgeCheck } from "../components/AgeCheck";
 import { supabase, signInWithGoogle } from "@/lib/supabase";
 
 declare global {
@@ -86,6 +87,7 @@ function RootComponent() {
         <Outlet />
       </main>
       {!hideChrome && <Footer />}
+      <AgeCheck user={user as { user_metadata?: Record<string, unknown> } | null} />
     </div>
   );
 }

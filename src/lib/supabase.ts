@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { identifyUser } from './analytics'
 import { adoptAnonymousAnswers, clearAllAnswers } from './saved-answers'
+import { accountHasConfirmedAge, ageConfirmedHere, forgetAgeHere } from './age-gate'
 import type { SessionType } from './journey-content'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
@@ -12,6 +13,13 @@ supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_IN' && session?.user) {
     identifyUser(session.user.id, { email: session.user.email })
     adoptAnonymousAnswers(session.user.id)
+    // The candidate confirmed 18+ before signing in: save it on the account.
+    if (!accountHasConfirmedAge(session.user) && ageConfirmedHere()) {
+      setTimeout(async () => {
+        const { error } = await supabase.auth.updateUser({ data: { age_confirmed_at: new Date().toISOString() } })
+        if (error) console.error('[age_confirmed_at] failed', error)
+      }, 0)
+    }
     const anonymousId = localStorage.getItem('forgessb_anonymous_id')
     if (anonymousId) {
       // Deferred: calling supabase inside the auth callback can deadlock.
@@ -38,7 +46,14 @@ export type User = {
   avatar_url: string
 }
 
+// Sends the candidate to /sign-in to confirm they're 18 or older first, unless they
+// already have on this device. After Google they land on the home page, as before:
+// returning to a results page would run (and pay for) its analysis again.
 export async function signInWithGoogle() {
+  if (!ageConfirmedHere()) {
+    window.location.assign('/sign-in')
+    return
+  }
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -50,6 +65,7 @@ export async function signInWithGoogle() {
 
 export async function signOut() {
   clearAllAnswers()
+  forgetAgeHere()
   await supabase.auth.signOut()
 }
 

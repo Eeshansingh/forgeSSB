@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TestsRouteImport } from './routes/tests'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
@@ -50,6 +51,11 @@ const TestsRoute = TestsRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/leaderboard': typeof LeaderboardRouteWithChildren
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/sign-in': typeof SignInRoute
   '/terms': typeof TermsRoute
   '/tests': typeof TestsRouteWithChildren
   '/journey/dashboard': typeof JourneyDashboardRoute
@@ -245,6 +252,7 @@ export interface FileRoutesByTo {
   '/journey': typeof JourneyRouteWithChildren
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/sign-in': typeof SignInRoute
   '/terms': typeof TermsRoute
   '/journey/dashboard': typeof JourneyDashboardRoute
   '/journey/onboarding': typeof JourneyOnboardingRoute
@@ -279,6 +287,7 @@ export interface FileRoutesById {
   '/leaderboard': typeof LeaderboardRouteWithChildren
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/sign-in': typeof SignInRoute
   '/terms': typeof TermsRoute
   '/tests': typeof TestsRouteWithChildren
   '/journey/dashboard': typeof JourneyDashboardRoute
@@ -315,6 +324,7 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/pricing'
     | '/privacy'
+    | '/sign-in'
     | '/terms'
     | '/tests'
     | '/journey/dashboard'
@@ -348,6 +358,7 @@ export interface FileRouteTypes {
     | '/journey'
     | '/pricing'
     | '/privacy'
+    | '/sign-in'
     | '/terms'
     | '/journey/dashboard'
     | '/journey/onboarding'
@@ -381,6 +392,7 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/pricing'
     | '/privacy'
+    | '/sign-in'
     | '/terms'
     | '/tests'
     | '/journey/dashboard'
@@ -416,6 +428,7 @@ export interface RootRouteChildren {
   LeaderboardRoute: typeof LeaderboardRouteWithChildren
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
+  SignInRoute: typeof SignInRoute
   TermsRoute: typeof TermsRoute
   TestsRoute: typeof TestsRouteWithChildren
 }
@@ -434,6 +447,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -732,6 +752,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaderboardRoute: LeaderboardRouteWithChildren,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
+  SignInRoute: SignInRoute,
   TermsRoute: TermsRoute,
   TestsRoute: TestsRouteWithChildren,
 }
