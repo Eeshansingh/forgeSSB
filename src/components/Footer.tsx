@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 export function Footer() {
   return (
     <footer className="border-t border-border/60 bg-background">
@@ -8,6 +10,10 @@ export function Footer() {
         <p className="text-muted-foreground/70">
           Independent preparation platform. Not affiliated with the Ministry of Defence or any SSB centre.
         </p>
+        <nav aria-label="Legal" className="flex gap-4">
+          <Link to="/privacy" className="hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">Privacy</Link>
+          <Link to="/terms" className="hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">Terms</Link>
+        </nav>
       </div>
     </footer>
   );

@@ -10,13 +10,17 @@ const auth = vi.hoisted(() => ({
   onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe() {} } } })),
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth, rpc: vi.fn(), from: vi.fn() }) }));
-vi.mock("../../src/lib/analytics", () => ({ identifyUser: vi.fn() }));
+const analytics = vi.hoisted(() => ({ identifyUser: vi.fn(), resetAnalyticsUser: vi.fn() }));
+vi.mock("../../src/lib/analytics", () => analytics);
 
 import { signInWithGoogle, signOut } from "../../src/lib/supabase";
 import { ageConfirmedHere, confirmAgeHere } from "../../src/lib/age-gate";
 import { AgeCheck } from "../../src/components/AgeCheck";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// The module-level auth listener in src/lib/supabase.ts, captured before clearAllMocks runs.
+const onAuth = (auth.onAuthStateChange.mock.calls[0] as unknown as [(e: string, s: unknown) => void])[0];
 
 let assign: ReturnType<typeof vi.fn>;
 beforeEach(() => {
@@ -92,5 +96,18 @@ describe("accounts made before the check", () => {
     expect(host.textContent).toBe("");
     act(() => root.render(<AgeCheck user={null} />));
     expect(host.textContent).toBe("");
+  });
+});
+
+describe("analytics", () => {
+  it("identifies a signed-in user to PostHog by account id only, never by email", () => {
+    onAuth("SIGNED_IN", { user: { id: "user-123", email: "cadet@example.com", user_metadata: { age_confirmed_at: "x" } } });
+    expect(analytics.identifyUser).toHaveBeenCalledWith("user-123");
+    expect(JSON.stringify(analytics.identifyUser.mock.calls)).not.toContain("cadet@example.com");
+  });
+
+  it("forgets the user in PostHog on sign-out", async () => {
+    await signOut();
+    expect(analytics.resetAnalyticsUser).toHaveBeenCalled();
   });
 });
