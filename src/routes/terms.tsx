@@ -37,7 +37,7 @@ function Terms() {
 
       <h2>Paid plans</h2>
       <p>
-        Prices and what each plan includes are shown on the <Link to="/pricing" className="text-gold underline underline-offset-4">pricing page</Link> at
+        Prices and what each plan includes are shown on the <Link to="/pricing" className="text-gold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">pricing page</Link> at
         the time you buy. Payments are processed by Razorpay. If something you paid for doesn't work, email us and
         we'll sort it out.
       </p>
@@ -45,7 +45,7 @@ function Terms() {
       <h2>Your content</h2>
       <p>
         Your answers stay yours. You let us store and process them to score them and show you your results, as set
-        out in our <Link to="/privacy" className="text-gold underline underline-offset-4">privacy notice</Link>.
+        out in our <Link to="/privacy" className="text-gold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">privacy notice</Link>.
       </p>
 
       <h2>Changes and contact</h2>
