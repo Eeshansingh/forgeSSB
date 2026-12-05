@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiFailure } from "../../src/components/AiFailure";
 import { callAi, AiError } from "../../src/lib/claude";
-import { saveAnswers, loadAnswers, clearAnswers, clearAllAnswers, type SavedTest } from "../../src/lib/saved-answers";
+import { saveAnswers, loadAnswers, clearAnswers, clearAllAnswers, adoptAnonymousAnswers, type SavedTest } from "../../src/lib/saved-answers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -69,8 +69,17 @@ describe("answers are saved on this device", () => {
     expect(localStorage.getItem("forgessb_keep_me")).toBe("1");
   });
 
+  it("keeps an anonymous candidate's answers when they sign in mid-test", () => {
+    localStorage.setItem("forgessb_anonymous_id", "anon-1");
+    saveAnswers("wat_full", inProgress);
+    localStorage.setItem("sb-tyziltwsxqsphdhbkkhj-auth-token", JSON.stringify({ user: { id: "user-a" } }));
+    adoptAnonymousAnswers("user-a");
+    expect(loadAnswers("wat_full")).toEqual(inProgress);
+  });
+
   it("survives junk in storage", () => {
-    localStorage.setItem("forgessb_saved_a_none_wat_full", "{not json");
+    localStorage.setItem("forgessb_anonymous_id", "anon-1");
+    localStorage.setItem("forgessb_saved_a_anon-1_wat_full", "{not json");
     expect(loadAnswers("wat_full")).toBeNull();
   });
 });

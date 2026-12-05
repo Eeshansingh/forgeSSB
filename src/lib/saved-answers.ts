@@ -1,6 +1,8 @@
 // Keeps a candidate's answers in localStorage while they type, so a refresh, a closed tab
 // or a failed analysis never loses them. Entries expire after a day.
 
+import { getAnonymousId } from "./anonymous-id";
+
 const PREFIX = "forgessb_saved_";
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -16,8 +18,7 @@ export function currentOwner(): string {
         if (typeof id === "string" && id) return `u_${id}`;
       }
     }
-    const anon = localStorage.getItem("forgessb_anonymous_id");
-    return anon ? `a_${anon}` : "a_none";
+    return `a_${getAnonymousId()}`;
   } catch {
     return "a_none";
   }
@@ -56,6 +57,28 @@ export function clearAnswers(key: string): void {
     localStorage.removeItem(fullKey(key));
   } catch {
     // Nothing to clear.
+  }
+}
+
+// On sign-in: answers saved while signed out move to the account, so signing in
+// mid-test (Google redirects away and back) doesn't lose them.
+export function adoptAnonymousAnswers(userId: string): void {
+  try {
+    const anon = localStorage.getItem("forgessb_anonymous_id");
+    if (!anon || !userId) return;
+    const from = `${PREFIX}a_${anon}_`;
+    const moves: [string, string][] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(from)) moves.push([k, `${PREFIX}u_${userId}_${k.slice(from.length)}`]);
+    }
+    for (const [oldKey, newKey] of moves) {
+      const value = localStorage.getItem(oldKey);
+      if (value !== null && localStorage.getItem(newKey) === null) localStorage.setItem(newKey, value);
+      localStorage.removeItem(oldKey);
+    }
+  } catch {
+    // Nothing to move.
   }
 }
 

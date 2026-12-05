@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { identifyUser } from './analytics'
-import { clearAllAnswers } from './saved-answers'
+import { adoptAnonymousAnswers, clearAllAnswers } from './saved-answers'
 import type { SessionType } from './journey-content'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
@@ -11,6 +11,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_IN' && session?.user) {
     identifyUser(session.user.id, { email: session.user.email })
+    adoptAnonymousAnswers(session.user.id)
     const anonymousId = localStorage.getItem('forgessb_anonymous_id')
     if (anonymousId) {
       // Deferred: calling supabase inside the auth callback can deadlock.
