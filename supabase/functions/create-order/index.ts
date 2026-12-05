@@ -1,9 +1,9 @@
 // Creates a Razorpay order for the signed-in user. The price comes from PLANS, and the
 // user id and plan are stored on the order so verify-payment and the webhook can trust them.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { corsHeaders, isPlan, json, PLANS, razorpay } from "../_shared/razorpay.ts";
+import { corsHeaders, env, isPlan, json, PLANS, razorpay, type Mode } from "../_shared/razorpay.ts";
 
-Deno.serve(async (req) => {
+export const handler = (mode: Mode) => async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const authHeader = req.headers.get("Authorization");
@@ -17,7 +17,7 @@ Deno.serve(async (req) => {
     const { plan } = (await req.json().catch(() => ({}))) as { plan?: unknown };
     if (!isPlan(plan)) return json({ error: "unknown_plan" }, 400);
 
-    const order = await razorpay<{ id: string; amount: number }>("/orders", {
+    const order = await razorpay<{ id: string; amount: number }>(mode, "/orders", {
       method: "POST",
       body: JSON.stringify({
         amount: PLANS[plan],
@@ -26,9 +26,11 @@ Deno.serve(async (req) => {
         notes: { user_id: user.id, plan },
       }),
     });
-    return json({ order_id: order.id, amount: order.amount, key_id: Deno.env.get("RAZORPAY_KEY_ID") });
+    return json({ order_id: order.id, amount: order.amount, key_id: env(mode, "KEY_ID") });
   } catch (err) {
     console.error("[create-order]", err instanceof Error ? err.message : err);
     return json({ error: "order_failed" }, 502);
   }
-});
+};
+
+if (import.meta.main) Deno.serve(handler("live"));

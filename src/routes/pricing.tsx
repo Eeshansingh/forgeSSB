@@ -110,6 +110,10 @@ function loadRazorpay(): Promise<boolean> {
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 type Plan = "practice" | "journey";
+
+// Vercel Preview builds set VITE_PAYMENTS_MODE=test and call the test-mode functions
+// (Razorpay test keys). Production uses the live functions.
+const FN_SUFFIX = import.meta.env.VITE_PAYMENTS_MODE === "test" ? "-test" : "";
 type PayState = "idle" | "loading" | "success" | "error";
 
 // ── Component ──────────────────────────────────────────────────────────────────
@@ -140,7 +144,7 @@ function PricingPage() {
     setPayState("loading");
 
     // Step 1: Create order server-side (locks in amount, prevents tampering)
-    const { data: orderData, error: orderErr } = await supabase.functions.invoke("create-order", {
+    const { data: orderData, error: orderErr } = await supabase.functions.invoke(`create-order${FN_SUFFIX}`, {
       body: { plan },
     });
     if (orderErr || !(orderData as { order_id?: string })?.order_id) {
@@ -169,7 +173,7 @@ function PricingPage() {
       description: planName,
       handler: async (response: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
         // Step 3: Verify HMAC signature server-side, then activate purchase
-        const { error: verifyErr } = await supabase.functions.invoke("verify-payment", {
+        const { error: verifyErr } = await supabase.functions.invoke(`verify-payment${FN_SUFFIX}`, {
           body: {
             razorpay_payment_id: response.razorpay_payment_id,
             razorpay_order_id: response.razorpay_order_id,

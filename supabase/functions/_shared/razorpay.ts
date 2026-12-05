@@ -14,14 +14,20 @@ export const corsHeaders = {
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-function basicAuth() {
-  return "Basic " + btoa(`${Deno.env.get("RAZORPAY_KEY_ID")}:${Deno.env.get("RAZORPAY_KEY_SECRET")}`);
+// "test" functions (create-order-test etc.) read RAZORPAY_TEST_* secrets, so test keys
+// never reach the functions production calls.
+export type Mode = "live" | "test";
+export const env = (mode: Mode, name: "KEY_ID" | "KEY_SECRET" | "WEBHOOK_SECRET") =>
+  Deno.env.get(mode === "test" ? `RAZORPAY_TEST_${name}` : `RAZORPAY_${name}`) ?? "";
+
+function basicAuth(mode: Mode) {
+  return "Basic " + btoa(`${env(mode, "KEY_ID")}:${env(mode, "KEY_SECRET")}`);
 }
 
-export async function razorpay<T>(path: string, init?: RequestInit): Promise<T> {
+export async function razorpay<T>(mode: Mode, path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`https://api.razorpay.com/v1${path}`, {
     ...init,
-    headers: { Authorization: basicAuth(), "Content-Type": "application/json" },
+    headers: { Authorization: basicAuth(mode), "Content-Type": "application/json" },
   });
   if (!res.ok) throw new Error(`razorpay ${path} ${res.status}`);
   return (await res.json()) as T;
@@ -50,8 +56,8 @@ type Order = { id: string; amount: number; currency: string; status: string; not
 // The single place paid access is granted. Reads the plan, price and buyer from the
 // order Razorpay holds (set by create-order), never from the browser. Safe to call twice
 // for the same order: verify-payment and the webhook can both arrive.
-export async function grantFromOrder(orderId: string, paymentId: string): Promise<{ user_id: string; plan: Plan }> {
-  const order = await razorpay<Order>(`/orders/${encodeURIComponent(orderId)}`);
+export async function grantFromOrder(mode: Mode, orderId: string, paymentId: string): Promise<{ user_id: string; plan: Plan }> {
+  const order = await razorpay<Order>(mode, `/orders/${encodeURIComponent(orderId)}`);
   const plan = order.notes?.plan;
   const userId = order.notes?.user_id;
   if (!isPlan(plan) || !userId) throw new Error("order has no plan or user");
