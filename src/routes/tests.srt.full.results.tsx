@@ -36,8 +36,9 @@ function ResultsPage() {
       setError(null);
       try {
         const saved = loadAnswers<SavedTest<{ situation: string; response: string }>>("srt_full");
+        // A finished run saved on this device is newer than any copy left in this tab.
         const stored =
-          sessionStorage.getItem("srt_responses") ?? (saved?.done ? JSON.stringify(saved.responses) : null);
+          saved?.done ? JSON.stringify(saved.responses) : sessionStorage.getItem("srt_responses");
         if (!stored) {
           setError("No responses found. Please complete the test first.");
           return;

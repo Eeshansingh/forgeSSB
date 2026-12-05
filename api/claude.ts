@@ -35,8 +35,11 @@ function json(body: unknown, status: number, extra: Record<string, string> = {})
 const fail = (code: string, status: number, extra?: Record<string, string>) => json({ error: { code } }, status, extra);
 
 function clientIp(request: Request): string {
-  const fwd = request.headers.get("x-forwarded-for");
-  return (fwd?.split(",")[0] ?? request.headers.get("x-real-ip") ?? "unknown").trim();
+  // Vercel sets x-real-ip itself; a caller can't rotate it to reset their limit.
+  const real = request.headers.get("x-real-ip");
+  if (real) return real.trim();
+  const fwd = request.headers.get("x-forwarded-for")?.split(",");
+  return (fwd?.[fwd.length - 1] ?? "unknown").trim();
 }
 
 // One line per model call. Never includes the candidate's name, email or answers.

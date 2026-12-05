@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiFailure } from "../../src/components/AiFailure";
 import { callAi, AiError } from "../../src/lib/claude";
-import { saveAnswers, loadAnswers, clearAnswers, type SavedTest } from "../../src/lib/saved-answers";
+import { saveAnswers, loadAnswers, clearAnswers, clearAllAnswers, type SavedTest } from "../../src/lib/saved-answers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -44,8 +44,33 @@ describe("answers are saved on this device", () => {
     expect(loadAnswers("wat_full")).toBeNull();
   });
 
+  it("never shows one candidate another's answers on a shared device", () => {
+    const signIn = (id: string) =>
+      localStorage.setItem("sb-tyziltwsxqsphdhbkkhj-auth-token", JSON.stringify({ user: { id } }));
+    signIn("user-a");
+    saveAnswers("wat_full", inProgress);
+    signIn("user-b");
+    expect(loadAnswers("wat_full")).toBeNull();
+    localStorage.removeItem("sb-tyziltwsxqsphdhbkkhj-auth-token");
+    localStorage.setItem("forgessb_anonymous_id", "anon-1");
+    expect(loadAnswers("wat_full")).toBeNull();
+    signIn("user-a");
+    expect(loadAnswers("wat_full")).toEqual(inProgress);
+  });
+
+  it("clears every candidate's saved answers on sign-out", () => {
+    localStorage.setItem("forgessb_anonymous_id", "anon-1");
+    saveAnswers("wat_full", inProgress);
+    saveAnswers("drill", { x: 1 });
+    localStorage.setItem("forgessb_keep_me", "1");
+    clearAllAnswers();
+    expect(loadAnswers("wat_full")).toBeNull();
+    expect(loadAnswers("drill")).toBeNull();
+    expect(localStorage.getItem("forgessb_keep_me")).toBe("1");
+  });
+
   it("survives junk in storage", () => {
-    localStorage.setItem("forgessb_saved_wat_full", "{not json");
+    localStorage.setItem("forgessb_saved_a_none_wat_full", "{not json");
     expect(loadAnswers("wat_full")).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { identifyUser } from './analytics'
+import { clearAllAnswers } from './saved-answers'
 import type { SessionType } from './journey-content'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
@@ -47,6 +48,7 @@ export async function signInWithGoogle() {
 }
 
 export async function signOut() {
+  clearAllAnswers()
   await supabase.auth.signOut()
 }
 

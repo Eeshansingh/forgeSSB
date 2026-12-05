@@ -22,6 +22,7 @@ export function AiFailure({ message, onRetry, retrying = false, backTo, backLabe
         <button
           type="button"
           onClick={onRetry}
+          autoFocus
           disabled={retrying}
           className="border border-gold bg-gold px-6 py-3 font-mono text-xs uppercase tracking-[0.2em] text-primary-foreground hover:bg-gold/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:opacity-60"
         >
