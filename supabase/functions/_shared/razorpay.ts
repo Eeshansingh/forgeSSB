@@ -18,7 +18,7 @@ export const json = (body: unknown, status = 200) =>
 // never reach the functions production calls.
 export type Mode = "live" | "test";
 export const env = (mode: Mode, name: "KEY_ID" | "KEY_SECRET" | "WEBHOOK_SECRET") =>
-  Deno.env.get(mode === "test" ? `RAZORPAY_TEST_${name}` : `RAZORPAY_${name}`) ?? "";
+  Deno.env.get(mode === "test" ? `RAZORPAY_TEST_${name}` : `RAZORPAY_${name}`)?.trim() ?? "";
 
 function basicAuth(mode: Mode) {
   return "Basic " + btoa(`${env(mode, "KEY_ID")}:${env(mode, "KEY_SECRET")}`);
