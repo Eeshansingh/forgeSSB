@@ -69,6 +69,16 @@ describe("accounts made before the check", () => {
     expect(auth.updateUser).toHaveBeenCalledWith({ data: { age_confirmed_at: expect.any(String) } });
   });
 
+  it("keeps asking, with a message, when saving the answer fails", async () => {
+    auth.updateUser.mockResolvedValueOnce({ error: new Error("offline") } as never);
+    act(() => root.render(<AgeCheck user={{ user_metadata: {} }} />));
+    const yes = [...host.querySelectorAll("button")].find((b) => b.textContent === "I'm 18 or older")!;
+    await act(async () => yes.click());
+    expect(host.textContent).toContain("We couldn't save that.");
+    expect(yes.disabled).toBe(false);
+    expect(ageConfirmedHere()).toBe(false);
+  });
+
   it("signs out a user who says they are under 18", async () => {
     act(() => root.render(<AgeCheck user={{ user_metadata: {} }} />));
     const no = [...host.querySelectorAll("button")].find((b) => b.textContent === "I'm under 18")!;

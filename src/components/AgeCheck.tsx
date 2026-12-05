@@ -9,12 +9,28 @@ type MaybeUser = { user_metadata?: Record<string, unknown> } | null;
 export function AgeCheck({ user }: { user: MaybeUser }) {
   const [saving, setSaving] = useState(false);
   const [declined, setDeclined] = useState(false);
+  const [failed, setFailed] = useState(false);
   const firstButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const needsCheck = !!user && !accountHasConfirmedAge(user) && !ageConfirmedHere();
+
+  const open = needsCheck || declined;
 
   useEffect(() => {
     if (needsCheck) firstButton.current?.focus();
   }, [needsCheck]);
+  useEffect(() => {
+    if (declined) closeButton.current?.focus();
+  }, [declined]);
+
+  // While the dialog is open the page behind it can't be reached by keyboard or screen
+  // reader. Escape does nothing on purpose: the question needs an answer.
+  useEffect(() => {
+    if (!open) return;
+    const behind = [...document.querySelectorAll("body > div#root > div > :not([data-age-check])")];
+    behind.forEach((el) => el.setAttribute("inert", ""));
+    return () => behind.forEach((el) => el.removeAttribute("inert"));
+  }, [open]);
 
   if (declined) {
     return (
@@ -24,6 +40,7 @@ export function AgeCheck({ user }: { user: MaybeUser }) {
           signing in.
         </p>
         <button
+          ref={closeButton}
           type="button"
           onClick={() => setDeclined(false)}
           className="self-start border border-gold px-5 py-3 font-mono text-xs uppercase tracking-[0.2em] text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
@@ -37,9 +54,16 @@ export function AgeCheck({ user }: { user: MaybeUser }) {
 
   async function confirm() {
     setSaving(true);
-    confirmAgeHere();
-    await supabase.auth.updateUser({ data: { age_confirmed_at: new Date().toISOString() } });
-    setSaving(false);
+    setFailed(false);
+    try {
+      const { error } = await supabase.auth.updateUser({ data: { age_confirmed_at: new Date().toISOString() } });
+      if (error) throw error;
+      confirmAgeHere();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function decline() {
@@ -70,13 +94,18 @@ export function AgeCheck({ user }: { user: MaybeUser }) {
           I'm under 18
         </button>
       </div>
+      {failed && (
+        <p role="alert" className="text-sm text-danger">
+          We couldn't save that. Check your connection and press the button again.
+        </p>
+      )}
     </Dialog>
   );
 }
 
 function Dialog({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 px-6">
+    <div data-age-check className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 px-6">
       <div
         role="dialog"
         aria-modal="true"
