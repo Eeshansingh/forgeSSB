@@ -310,8 +310,6 @@ function MockInterviewPage() {
     }
   }
 
-  const isValid = (t: InterviewTurn) => t.conduct !== "lapse" && t.conduct !== "serious";
-
   async function submit() {
     const answer = draft.trim();
     if (!answer || waiting) return;
