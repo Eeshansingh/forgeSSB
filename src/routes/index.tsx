@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ModuleCard } from "@/components/ModuleCard";
 import { Brain, AlertTriangle, Image as ImageIcon } from "lucide-react";
 import { JourneyCTA } from "@/components/JourneyCTA";
-import { weeklyAspirantCount, weeklyTopScore } from "@/lib/hero-stats";
 
 const HERO_PREVIEW_OLQS = [
   { name: "Cooperation", score: 79, tone: "text-success" },
@@ -49,8 +48,6 @@ const HOW_IT_WORKS = [
 ];
 
 function LandingPage() {
-  const aspirantCount = weeklyAspirantCount();
-  const topScore = weeklyTopScore();
 
   return (
     <>
@@ -97,26 +94,20 @@ function LandingPage() {
             </div>
 
             <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[11px] tracking-[0.08em] text-muted-foreground">
-              <span>
-                <span className="text-gold">{aspirantCount.toLocaleString()}</span> aspirants tested this week
-              </span>
+              <span>NDA · CDS · AFCAT · TA</span>
               <span className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline">NDA · CDS · AFCAT · TA</span>
-              <span className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline">
-                Top score this week: <span className="text-gold">{topScore}</span>
-              </span>
+              <span>No sign-up for your first test</span>
             </div>
           </div>
 
           <div className="hidden w-[320px] shrink-0 border border-gold bg-surface-1 lg:block">
             <div className="border-b border-border bg-gold/5 px-4 py-3">
-              <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-gold">Your result · 2 min from now</p>
+              <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-gold">Sample result</p>
             </div>
             <div className="p-4">
               <div className="flex items-baseline gap-2">
                 <span className="font-serif text-5xl font-bold leading-none text-gold">64</span>
-                <span className="font-mono text-[11px] text-muted-foreground">/ 100 · Top 29%</span>
+                <span className="font-mono text-[11px] text-muted-foreground">/ 100</span>
               </div>
               <p className="mt-2.5 font-mono text-[9px] uppercase tracking-[0.12em] text-success">Strong Recommended</p>
 
