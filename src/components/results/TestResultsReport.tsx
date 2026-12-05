@@ -8,6 +8,7 @@ import { ShareCard, type ShareTestType } from "@/components/ShareCard";
 import { CourseUpsell } from "@/components/CourseUpsell";
 import { RankContextLeaderboard } from "./RankContextLeaderboard";
 import { useAspirantRank } from "@/lib/use-aspirant-rank";
+import { FLAGS } from "@/lib/flags";
 
 // Short labels for the radar's spoke labels — matches the real 15-item OLQS list.
 const SHORT_OLQ_LABEL: Record<string, string> = {
@@ -133,7 +134,7 @@ export function TestResultsReport({
 
       <OlqAllSection sorted={sortedWeakest} />
 
-      <RankContextLeaderboard testType={testType} userScore={composite} rankData={rankData} />
+      {FLAGS.leaderboard && <RankContextLeaderboard testType={testType} userScore={composite} rankData={rankData} />}
 
       <div className="border-t border-border/60 px-6 py-10 sm:px-10">
         <CourseUpsell lowestOlq={sortedWeakest[0]?.name} testType={testType} mode={mode} />
@@ -159,10 +160,12 @@ function CompactNav() {
         <Link to="/tests" className="px-2 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground no-underline hover:text-foreground sm:px-2.5">
           Tests
         </Link>
-        <Link to="/leaderboard/wat" className="px-2 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground no-underline hover:text-foreground sm:px-2.5">
-          <span className="hidden sm:inline">Leaderboard</span>
-          <span className="sm:hidden">Ranks</span>
-        </Link>
+        {FLAGS.leaderboard && (
+          <Link to="/leaderboard/wat" className="px-2 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground no-underline hover:text-foreground sm:px-2.5">
+            <span className="hidden sm:inline">Leaderboard</span>
+            <span className="sm:hidden">Ranks</span>
+          </Link>
+        )}
         <button
           type="button"
           onClick={() => void goJourney()}
