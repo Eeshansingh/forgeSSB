@@ -173,14 +173,14 @@ export async function POST(request: Request): Promise<Response> {
         const attempt = t.score ? attemptRef.safeParse(body.attempt) : undefined;
         if (t.score && attempt?.success) {
           const saved = await saveAttemptScore(request, attempt.data, (t.score as (r: unknown) => number)(result.data));
-          console.log(JSON.stringify({ endpoint: ENDPOINT, task: name, score_saved: saved }));
+          console.log(JSON.stringify({ endpoint: ENDPOINT, task: name, target: "attempt", score_saved: saved }));
         }
         // The Journey baseline saves its OLQ scores the same way.
         const session = name === "baseline" ? sessionRef.safeParse(body.session) : undefined;
         if (session?.success) {
           const scores = (result.data as { olq_scores: Record<string, number> }).olq_scores;
           const saved = await saveSessionScores(request, session.data, scores);
-          console.log(JSON.stringify({ endpoint: ENDPOINT, task: name, score_saved: saved }));
+          console.log(JSON.stringify({ endpoint: ENDPOINT, task: name, target: "session", score_saved: saved }));
         }
         return json({ result: result.data }, 200);
       }
