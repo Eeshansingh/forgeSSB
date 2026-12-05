@@ -10,3 +10,14 @@ Things to settle before a public launch. Each item says why it's open.
   - 60 words (the real test): 29 s in the browser (28 s in the model), 3,439 input and 3,616 output tokens, about $0.043.
 
   Cost is at $2 per million input and $10 per million output tokens. Output tokens drive both the time and the cost, and they barely grow with the word count. Fix in the cost work: a shorter report, streaming the report, or a lower effort setting, checked against `evals/` first.
+- [ ] **True AI cost per test** (measured 2026-12-05, list prices, about ₹88 per US$; check the rate):
+  - Full WAT (60 words, one Sonnet call): about $0.043, ₹3.8.
+  - Full SRT (60 situations, one Sonnet call): about $0.042, ₹3.7.
+  - Interview: up to 24 officer turns on Haiku at about $0.0004 each, plus one Sonnet analysis at about $0.023. About $0.03, ₹2.7.
+  - Practice: about $0.0005 per answer on Haiku (₹0.04), so 60 practice answers cost about ₹2.6.
+  - A bad reply is retried once, so the worst case is double.
+  - The old ₹26 figure most likely came from practice feedback on Haiku 4.5 ($1/$5 per million tokens): 60 answers at about $0.0045 each is about $0.27, ₹24 to ₹26.
+- [ ] **Lawyer review of /privacy and /terms.** Eeshan's decision, because it costs money.
+- [ ] **Playwright journeys for sign-in, a full WAT and payment.** `e2e/` doesn't cover them yet.
+- [ ] **Em-dash cleanup (#12).** Older copy and the AI prompts still use em dashes.
+- [ ] **PostHog still holds emails from before 2026-12-05.** The app now identifies users by account ID only, but older person records keep the email property. Delete it in PostHog.
