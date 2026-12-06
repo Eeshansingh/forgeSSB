@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { supabase, recordPurchase, signInWithGoogle } from "@/lib/supabase";
+import { supabase, signInWithGoogle } from "@/lib/supabase";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -110,6 +110,10 @@ function loadRazorpay(): Promise<boolean> {
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 type Plan = "practice" | "journey";
+
+// Vercel Preview builds set VITE_PAYMENTS_MODE=test and call the test-mode functions
+// (Razorpay test keys). Production uses the live functions.
+const FN_SUFFIX = import.meta.env.VITE_PAYMENTS_MODE === "test" ? "-test" : "";
 type PayState = "idle" | "loading" | "success" | "error";
 
 // ── Component ──────────────────────────────────────────────────────────────────
@@ -136,33 +140,11 @@ function PricingPage() {
       return;
     }
 
-    const rzpKey = import.meta.env.VITE_RAZORPAY_KEY_ID as string | undefined;
-    if (!rzpKey) {
-      // Dev fallback — write a mock active purchase directly
-      setActive(plan);
-      setPayState("loading");
-      try {
-        await recordPurchase({
-          user_id: userId,
-          plan,
-          amount_paise: plan === "journey" ? 30000 : 10000,
-          razorpay_order_id: `dev_order_${Date.now()}`,
-          razorpay_payment_id: `dev_pay_${Date.now()}`,
-        });
-        setPayState("success");
-      } catch (err) {
-        console.error(err);
-        setPayState("error");
-        setErrorMsg("Purchase recording failed. Please try again.");
-      }
-      return;
-    }
-
     setActive(plan);
     setPayState("loading");
 
     // Step 1: Create order server-side (locks in amount, prevents tampering)
-    const { data: orderData, error: orderErr } = await supabase.functions.invoke("create-order", {
+    const { data: orderData, error: orderErr } = await supabase.functions.invoke(`create-order${FN_SUFFIX}`, {
       body: { plan },
     });
     if (orderErr || !(orderData as { order_id?: string })?.order_id) {
@@ -170,7 +152,7 @@ function PricingPage() {
       setErrorMsg("Could not initialise payment. Please try again.");
       return;
     }
-    const { order_id, amount } = orderData as { order_id: string; amount: number };
+    const { order_id, amount, key_id } = orderData as { order_id: string; amount: number; key_id: string };
 
     // Step 2: Load Razorpay SDK
     const loaded = await loadRazorpay();
@@ -183,7 +165,7 @@ function PricingPage() {
     const planName = plan === "journey" ? "30-Day Journey" : "Practice Pass";
 
     const options = {
-      key: rzpKey,
+      key: key_id,
       amount,
       currency: "INR",
       order_id,
@@ -191,12 +173,11 @@ function PricingPage() {
       description: planName,
       handler: async (response: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
         // Step 3: Verify HMAC signature server-side, then activate purchase
-        const { error: verifyErr } = await supabase.functions.invoke("verify-payment", {
+        const { error: verifyErr } = await supabase.functions.invoke(`verify-payment${FN_SUFFIX}`, {
           body: {
             razorpay_payment_id: response.razorpay_payment_id,
             razorpay_order_id: response.razorpay_order_id,
             razorpay_signature: response.razorpay_signature,
-            plan,
           },
         });
         if (verifyErr) {
@@ -217,7 +198,8 @@ function PricingPage() {
     };
 
     setPayState("idle"); // Razorpay modal is open; state resolves in handler
-    const rzp = new (window as { Razorpay: new (o: typeof options) => { open(): void } }).Razorpay(options);
+    const { Razorpay } = window as unknown as { Razorpay: new (o: typeof options) => { open(): void } };
+    const rzp = new Razorpay(options);
     rzp.open();
   }
 
@@ -283,7 +265,6 @@ function PricingPage() {
             <div style={{ padding: "16px 22px", borderTop: "0.5px solid var(--border-2)", display: "flex", flexDirection: "column", gap: "10px" }}>
               <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--muted)" }}>3 full assessments (WAT or SRT)</span></div>
               <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--muted)" }}>Full AI OLQ report on each</span></div>
-              <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--muted)" }}>Leaderboard rank</span></div>
             </div>
             <div style={{ padding: "16px 22px 22px" }}>
               <button className="btn-s" type="button" onClick={() => void navigate({ to: "/tests" })}>
@@ -304,7 +285,6 @@ function PricingPage() {
             <div style={{ padding: "16px 22px", borderTop: "0.5px solid var(--border-2)", display: "flex", flexDirection: "column", gap: "10px" }}>
               <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--fg)" }}>Unlimited WAT + SRT assessments</span></div>
               <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--fg)" }}>All 15 OLQ breakdown + assessor notes</span></div>
-              <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--fg)" }}>Leaderboard tracking + history</span></div>
             </div>
             <div style={{ padding: "16px 22px 22px", display: "flex", flexDirection: "column", gap: "8px" }}>
               <button
