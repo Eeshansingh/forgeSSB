@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { StarMark } from "./StarMark";
 import { supabase, getUserPurchase } from "@/lib/supabase";
+import { FLAGS } from "@/lib/flags";
 
 export function TopNav() {
   const navigate = useNavigate();
@@ -54,6 +55,7 @@ export function TopNav() {
           >
             Tests
           </Link>
+          {FLAGS.leaderboard && (
           <Link
             to="/leaderboard/wat"
             className="px-2 py-2 font-medium text-muted-foreground transition-colors hover:text-foreground sm:px-4"
@@ -62,6 +64,7 @@ export function TopNav() {
             <span className="hidden sm:inline">Leaderboard</span>
             <span className="sm:hidden">Ranks</span>
           </Link>
+          )}
           <button
             type="button"
             onClick={handleJourneyClick}

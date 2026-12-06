@@ -265,7 +265,6 @@ function PricingPage() {
             <div style={{ padding: "16px 22px", borderTop: "0.5px solid var(--border-2)", display: "flex", flexDirection: "column", gap: "10px" }}>
               <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--muted)" }}>3 full assessments (WAT or SRT)</span></div>
               <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--muted)" }}>Full AI OLQ report on each</span></div>
-              <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--muted)" }}>Leaderboard rank</span></div>
             </div>
             <div style={{ padding: "16px 22px 22px" }}>
               <button className="btn-s" type="button" onClick={() => void navigate({ to: "/tests" })}>
@@ -286,7 +285,6 @@ function PricingPage() {
             <div style={{ padding: "16px 22px", borderTop: "0.5px solid var(--border-2)", display: "flex", flexDirection: "column", gap: "10px" }}>
               <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--fg)" }}>Unlimited WAT + SRT assessments</span></div>
               <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--fg)" }}>All 15 OLQ breakdown + assessor notes</span></div>
-              <div className="feature-row"><span className="feature-dot">·</span><span style={{ color: "var(--fg)" }}>Leaderboard tracking + history</span></div>
             </div>
             <div style={{ padding: "16px 22px 22px", display: "flex", flexDirection: "column", gap: "8px" }}>
               <button

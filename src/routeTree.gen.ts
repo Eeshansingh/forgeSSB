@@ -19,6 +19,7 @@ import { Route as JourneyRouteImport } from './routes/journey'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TestsIndexRouteImport } from './routes/tests.index'
 import { Route as LeaderboardIndexRouteImport } from './routes/leaderboard.index'
+import { Route as JourneyIndexRouteImport } from './routes/journey.index'
 import { Route as TestsDrillRouteImport } from './routes/tests.drill'
 import { Route as LeaderboardWatRouteImport } from './routes/leaderboard.wat'
 import { Route as LeaderboardSrtRouteImport } from './routes/leaderboard.srt'
@@ -92,6 +93,11 @@ const LeaderboardIndexRoute = LeaderboardIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => LeaderboardRoute,
+} as any)
+const JourneyIndexRoute = JourneyIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => JourneyRoute,
 } as any)
 const TestsDrillRoute = TestsDrillRouteImport.update({
   id: '/drill',
@@ -228,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/leaderboard/srt': typeof LeaderboardSrtRoute
   '/leaderboard/wat': typeof LeaderboardWatRoute
   '/tests/drill': typeof TestsDrillRoute
+  '/journey/': typeof JourneyIndexRoute
   '/leaderboard/': typeof LeaderboardIndexRoute
   '/tests/': typeof TestsIndexRoute
   '/journey/session/$sessionNumber': typeof JourneySessionSessionNumberRoute
@@ -249,7 +256,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/journey': typeof JourneyRouteWithChildren
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
@@ -261,6 +267,7 @@ export interface FileRoutesByTo {
   '/leaderboard/srt': typeof LeaderboardSrtRoute
   '/leaderboard/wat': typeof LeaderboardWatRoute
   '/tests/drill': typeof TestsDrillRoute
+  '/journey': typeof JourneyIndexRoute
   '/leaderboard': typeof LeaderboardIndexRoute
   '/tests': typeof TestsIndexRoute
   '/journey/session/$sessionNumber': typeof JourneySessionSessionNumberRoute
@@ -297,6 +304,7 @@ export interface FileRoutesById {
   '/leaderboard/srt': typeof LeaderboardSrtRoute
   '/leaderboard/wat': typeof LeaderboardWatRoute
   '/tests/drill': typeof TestsDrillRoute
+  '/journey/': typeof JourneyIndexRoute
   '/leaderboard/': typeof LeaderboardIndexRoute
   '/tests/': typeof TestsIndexRoute
   '/journey/session/$sessionNumber': typeof JourneySessionSessionNumberRoute
@@ -334,6 +342,7 @@ export interface FileRouteTypes {
     | '/leaderboard/srt'
     | '/leaderboard/wat'
     | '/tests/drill'
+    | '/journey/'
     | '/leaderboard/'
     | '/tests/'
     | '/journey/session/$sessionNumber'
@@ -355,7 +364,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/journey'
     | '/pricing'
     | '/privacy'
     | '/sign-in'
@@ -367,6 +375,7 @@ export interface FileRouteTypes {
     | '/leaderboard/srt'
     | '/leaderboard/wat'
     | '/tests/drill'
+    | '/journey'
     | '/leaderboard'
     | '/tests'
     | '/journey/session/$sessionNumber'
@@ -402,6 +411,7 @@ export interface FileRouteTypes {
     | '/leaderboard/srt'
     | '/leaderboard/wat'
     | '/tests/drill'
+    | '/journey/'
     | '/leaderboard/'
     | '/tests/'
     | '/journey/session/$sessionNumber'
@@ -504,6 +514,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/leaderboard/'
       preLoaderRoute: typeof LeaderboardIndexRouteImport
       parentRoute: typeof LeaderboardRoute
+    }
+    '/journey/': {
+      id: '/journey/'
+      path: '/'
+      fullPath: '/journey/'
+      preLoaderRoute: typeof JourneyIndexRouteImport
+      parentRoute: typeof JourneyRoute
     }
     '/tests/drill': {
       id: '/tests/drill'
@@ -673,6 +690,7 @@ interface JourneyRouteChildren {
   JourneyDashboardRoute: typeof JourneyDashboardRoute
   JourneyOnboardingRoute: typeof JourneyOnboardingRoute
   JourneyRevealRoute: typeof JourneyRevealRoute
+  JourneyIndexRoute: typeof JourneyIndexRoute
   JourneySessionSessionNumberRoute: typeof JourneySessionSessionNumberRoute
 }
 
@@ -680,6 +698,7 @@ const JourneyRouteChildren: JourneyRouteChildren = {
   JourneyDashboardRoute: JourneyDashboardRoute,
   JourneyOnboardingRoute: JourneyOnboardingRoute,
   JourneyRevealRoute: JourneyRevealRoute,
+  JourneyIndexRoute: JourneyIndexRoute,
   JourneySessionSessionNumberRoute: JourneySessionSessionNumberRoute,
 }
 
