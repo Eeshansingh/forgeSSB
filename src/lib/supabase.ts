@@ -415,20 +415,6 @@ export function dashboardTabAccess(plan: PurchasePlan | null): DashboardTabAcces
   }
 }
 
-// Write a purchase row after successful Razorpay payment
-export async function recordPurchase(data: {
-  user_id: string
-  plan: PurchasePlan
-  amount_paise: number
-  razorpay_order_id: string
-  razorpay_payment_id: string
-}) {
-  const { error } = await supabase
-    .from('purchases')
-    .insert({ ...data, status: 'active' })
-  if (error) throw error
-}
-
 // SSB OUTCOMES
 
 export async function saveSSBOutcome(data: {
